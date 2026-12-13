@@ -65,9 +65,27 @@ public final class PasswordConfigurationTask implements ConfigurationTask {
 			listener.disconnect(Message.INTERNAL_ERROR.text(runtime.language()));
 			return;
 		}
+		if (hasOpenSession(runtime, login.get())) {
+			runtime.pendingLogins().release(login.get());
+			Dualgate.LOGGER.info("{} joined with an ip session", profile.name());
+			return;
+		}
 		PasswordConfigurationTask task = new PasswordConfigurationTask(runtime, login.get(), listener);
 		login.get().attach(task);
 		listener.addTask(task);
+	}
+
+	private static boolean hasOpenSession(DualgateRuntime runtime, UnlicensedLogin login) {
+		return runtime.config().isIpSessionEnabled()
+			&& runtime.store().findAccount(login.name()).isPresent()
+			&& runtime.ipSessions().isOpen(PlayerNames.key(login.name()), login.address());
+	}
+
+	private void openSession() {
+		DualgateConfig config = runtime.config();
+		if (config.isIpSessionEnabled()) {
+			runtime.ipSessions().open(PlayerNames.key(login.name()), login.address(), Duration.ofMinutes(config.sessionTtlMinutes()));
+		}
 	}
 
 	public boolean isFor(ServerConfigurationPacketListenerImpl candidate) {
@@ -188,6 +206,7 @@ public final class PasswordConfigurationTask implements ConfigurationTask {
 			return;
 		}
 		isAuthenticated = true;
+		openSession();
 		listener.send(ClientboundClearDialogPacket.INSTANCE);
 	}
 

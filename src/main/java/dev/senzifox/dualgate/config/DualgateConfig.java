@@ -11,6 +11,8 @@ public record DualgateConfig(
 	int passwordMinLength,
 	int hashIterations,
 	int licenseCacheTtlMinutes,
+	boolean isIpSessionEnabled,
+	int sessionTtlMinutes,
 	Language language
 ) {
 	public static final int PASSWORD_MAX_LENGTH = 64;
@@ -23,6 +25,8 @@ public record DualgateConfig(
 		6,
 		600_000,
 		60,
+		true,
+		120,
 		Language.RU
 	);
 
@@ -35,6 +39,7 @@ public record DualgateConfig(
 		requireRange("passwordMinLength", passwordMinLength, 1, PASSWORD_MAX_LENGTH);
 		requireRange("hashIterations", hashIterations, 10_000, 10_000_000);
 		requireRange("licenseCacheTtlMinutes", licenseCacheTtlMinutes, 0, 10_080);
+		requireRange("sessionTtlMinutes", sessionTtlMinutes, 1, 43_200);
 	}
 
 	private static void requireRange(String name, int value, int min, int max) {

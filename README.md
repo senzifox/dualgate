@@ -12,6 +12,7 @@ English | [Русский](README.ru.md)
 - **Licensed stays licensed** - once a name turns out licensed it never gets the password dialog again
 - **Mojang down** - unlicensed players with a password still get in, new names wait until Mojang is back
 - **Registration** - only names added with `/dualgate allow` or any free name, the whitelist entry is added for you
+- **Sessions** - join again from the same address within 2 hours and skip the password
 - **Lockouts** - 3 wrong passwords lock the name for 5 minutes
 - **Languages** - English and Russian, picked in the config
 
@@ -20,11 +21,13 @@ English | [Русский](README.ru.md)
 
 Players
 - `/password change` changes the password
+- `/password logout` ends the session and disconnects
 
 Admins (permission level 3)
 - `/dualgate allow <name>` lets a name register and adds it to the whitelist
 - `/dualgate disallow <name>` takes the permission back
 - `/dualgate reset <name>` wipes the password, the player sets a new one on the next join
+- `/dualgate session revoke <name>` ends an unlicensed player's session
 - `/dualgate list` shows accounts and names that can register
 - `/dualgate reload` rereads the config
 
@@ -32,7 +35,7 @@ Admins (permission level 3)
 <details>
 <summary>Config</summary>
 
-`config/dualgate.json` on the server - unlicensed players on or off, open registration, login timeout, wrong password limits and lockouts, password length, hash iterations, language  
+`config/dualgate.json` on the server - unlicensed players on or off, open registration, login timeout, wrong password limits and lockouts, password length, hash iterations, sessions, language  
 Accounts live in `dualgate/accounts.json` in the server folder
 
 </details>
@@ -43,6 +46,7 @@ Accounts live in `dualgate/accounts.json` in the server folder
 - Unlicensed names are case sensitive, `Steve` and `steve` are different players
 - Passwords are stored as salted PBKDF2-HMAC-SHA256 hashes and never hit the log, but the dialog shows the password while you type it
 - An unlicensed player's connection isn't encrypted, the password goes over the network in plain text
+- Sessions and lockouts go by IP, behind CGNAT, a shared VPN or playit without PROXY protocol players share an address, so set `isIpSessionEnabled` to `false` there
 - Mojang API lookups are capped at 10 a minute per address
 - An unlicensed player can't kick an online player by joining with the same name
 

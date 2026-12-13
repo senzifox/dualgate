@@ -4,7 +4,9 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.senzifox.dualgate.Dualgate;
 import dev.senzifox.dualgate.DualgateRuntime;
+import dev.senzifox.dualgate.PlayerNames;
 import dev.senzifox.dualgate.config.DualgateConfig;
+import dev.senzifox.dualgate.config.Language;
 import dev.senzifox.dualgate.credential.PasswordHasher;
 import dev.senzifox.dualgate.credential.PasswordRules;
 import dev.senzifox.dualgate.credential.PasswordRules.PasswordProblem;
@@ -28,7 +30,8 @@ public final class PasswordCommand {
 
 	public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
 		dispatcher.register(Commands.literal("password")
-			.then(Commands.literal("change").executes(context -> openChangeDialog(context.getSource()))));
+			.then(Commands.literal("change").executes(context -> openChangeDialog(context.getSource())))
+			.then(Commands.literal("logout").executes(context -> logout(context.getSource()))));
 	}
 
 	public static void submitChange(DualgateRuntime runtime, ServerPlayer player, CompoundTag inputs) {
@@ -61,6 +64,7 @@ public final class PasswordCommand {
 				return;
 			}
 			runtime.store().findAccount(name).ifPresent(stored -> runtime.store().saveAccount(stored.withPasswordHash(newHash.get())));
+			runtime.ipSessions().revoke(PlayerNames.key(name));
 			Dualgate.LOGGER.info("{} changed their password", name);
 			player.sendSystemMessage(Message.PASSWORD_CHANGED.text(config.language()).withStyle(ChatFormatting.GREEN));
 		}, runtime.server());
@@ -78,6 +82,22 @@ public final class PasswordCommand {
 			return 0;
 		}
 		openDialog(player, config, Optional.empty());
+		return 1;
+	}
+
+	private static int logout(CommandSourceStack source) throws CommandSyntaxException {
+		ServerPlayer player = source.getPlayerOrException();
+		Optional<DualgateRuntime> runtime = Dualgate.runtime();
+		if (runtime.isEmpty()) {
+			return 0;
+		}
+		Language language = runtime.get().language();
+		if (!UnlicensedProfiles.isUnlicensed(player.getGameProfile()) || runtime.get().store().findAccount(player.getGameProfile().name()).isEmpty()) {
+			source.sendFailure(Message.ONLY_UNLICENSED_HAVE_PASSWORDS.text(language));
+			return 0;
+		}
+		runtime.get().ipSessions().revoke(PlayerNames.key(player.getGameProfile().name()));
+		player.connection.disconnect(Message.LOGGED_OUT.text(language));
 		return 1;
 	}
 

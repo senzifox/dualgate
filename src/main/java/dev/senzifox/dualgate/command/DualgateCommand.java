@@ -34,6 +34,8 @@ public final class DualgateCommand {
 			.then(nameCommand("allow", DualgateCommand::allow))
 			.then(nameCommand("disallow", DualgateCommand::disallow))
 			.then(nameCommand("reset", DualgateCommand::reset))
+			.then(Commands.literal("session").then(Commands.literal("revoke").then(Commands.argument(NAME_ARGUMENT, StringArgument.word())
+				.executes(context -> withRuntime(context, (source, runtime) -> revokeSession(source, runtime, StringArgument.getString(context, NAME_ARGUMENT)))))))
 			.then(Commands.literal("list").executes(context -> withRuntime(context, DualgateCommand::list)))
 			.then(Commands.literal("reload").executes(context -> withRuntime(context, DualgateCommand::reload))));
 	}
@@ -96,8 +98,19 @@ public final class DualgateCommand {
 			source.sendFailure(Message.NO_ACCOUNT.text(language, name));
 			return 0;
 		}
+		runtime.ipSessions().revoke(PlayerNames.key(name));
 		runtime.store().allow(deleted.get().name());
 		source.sendSuccess(() -> Message.PASSWORD_RESET.text(language, deleted.get().name()), true);
+		return 1;
+	}
+
+	private static int revokeSession(CommandSourceStack source, DualgateRuntime runtime, String name) {
+		Language language = runtime.language();
+		if (!runtime.ipSessions().revoke(PlayerNames.key(name))) {
+			source.sendFailure(Message.NO_SESSION.text(language, name));
+			return 0;
+		}
+		source.sendSuccess(() -> Message.SESSION_REVOKED.text(language, name), true);
 		return 1;
 	}
 

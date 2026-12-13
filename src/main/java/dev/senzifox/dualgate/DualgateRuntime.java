@@ -8,6 +8,7 @@ import dev.senzifox.dualgate.credential.LoginLockouts;
 import dev.senzifox.dualgate.credential.PasswordHasher;
 import dev.senzifox.dualgate.login.LoginGate;
 import dev.senzifox.dualgate.login.PendingLogins;
+import dev.senzifox.dualgate.session.IpSessions;
 import dev.senzifox.dualgate.storage.AccountStore;
 import java.io.IOException;
 import java.util.concurrent.ExecutorService;
@@ -23,6 +24,7 @@ public final class DualgateRuntime implements AutoCloseable {
 	private final AccountStore store;
 	private final LoginLockouts lockouts = new LoginLockouts();
 	private final PendingLogins pendingLogins = new PendingLogins();
+	private final IpSessions ipSessions = new IpSessions();
 	private final LoginGate loginGate = new LoginGate(this);
 	private final ExecutorService hashingExecutor;
 	private volatile DualgateConfig config;
@@ -72,6 +74,10 @@ public final class DualgateRuntime implements AutoCloseable {
 
 	public PendingLogins pendingLogins() {
 		return pendingLogins;
+	}
+
+	public IpSessions ipSessions() {
+		return ipSessions;
 	}
 
 	public LoginGate loginGate() {

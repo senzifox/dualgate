@@ -165,6 +165,18 @@ public enum Message {
 		"%s has no password.",
 		"У %s нет пароля."
 	),
+	LOGGED_OUT(
+		"You are logged out. Enter your password on the next join.",
+		"Вы вышли. При следующем входе нужно ввести пароль."
+	),
+	SESSION_REVOKED(
+		"The session of %s was revoked.",
+		"Сессия %s сброшена."
+	),
+	NO_SESSION(
+		"%s has no open session.",
+		"У %s нет открытой сессии."
+	),
 	ACCOUNT_LIST(
 		"Accounts (%s): %s",
 		"Аккаунты (%s): %s"
