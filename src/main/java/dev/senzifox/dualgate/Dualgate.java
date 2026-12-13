@@ -1,5 +1,6 @@
 package dev.senzifox.dualgate;
 
+import dev.senzifox.dualgate.command.DualgateCommand;
 import dev.senzifox.dualgate.command.PasswordCommand;
 import dev.senzifox.dualgate.config.ConfigFile;
 import dev.senzifox.dualgate.config.InvalidConfigException;
@@ -38,6 +39,7 @@ public final class Dualgate implements ModInitializer {
 		ServerConfigurationConnectionEvents.DISCONNECT.register((listener, server) ->
 			runtime().ifPresent(active -> releasePendingLogin(listener, active)));
 		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> {
+			DualgateCommand.register(dispatcher);
 			PasswordCommand.register(dispatcher);
 		});
 	}
