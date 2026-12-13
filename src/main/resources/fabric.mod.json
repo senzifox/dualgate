@@ -1,0 +1,29 @@
+{
+	"schemaVersion": 1,
+	"id": "dualgate",
+	"version": "${version}",
+	"name": "Dualgate",
+	"description": "Licensed players join as usual, unlicensed players join with a password",
+	"authors": [
+		"senzifox"
+	],
+	"contact": {
+		"sources": "https://github.com/senzifox/dualgate",
+		"issues": "https://github.com/senzifox/dualgate/issues"
+	},
+	"environment": "server",
+	"entrypoints": {
+		"main": [
+			"dev.senzifox.dualgate.Dualgate"
+		]
+	},
+	"mixins": [
+		"dualgate.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "${minecraft}",
+		"java": ">=${java}",
+		"fabric-api": ">=${fabric_api}"
+	}
+}

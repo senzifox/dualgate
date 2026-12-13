@@ -1,0 +1,15 @@
+{
+	"required": true,
+	"package": "dev.senzifox.dualgate.mixin",
+	"compatibilityLevel": "JAVA_${java}",
+	"mixins": [
+		"ServerCommonPacketListenerImplMixin",
+		"ServerLoginPacketListenerImplMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

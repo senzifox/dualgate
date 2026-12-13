@@ -1,0 +1,87 @@
+package dev.senzifox.dualgate.command;
+
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import dev.senzifox.dualgate.Dualgate;
+import dev.senzifox.dualgate.DualgateRuntime;
+import dev.senzifox.dualgate.config.DualgateConfig;
+import dev.senzifox.dualgate.credential.PasswordHasher;
+import dev.senzifox.dualgate.credential.PasswordRules;
+import dev.senzifox.dualgate.credential.PasswordRules.PasswordProblem;
+import dev.senzifox.dualgate.dialog.PasswordDialogs;
+import dev.senzifox.dualgate.login.UnlicensedProfiles;
+import dev.senzifox.dualgate.storage.UnlicensedAccount;
+import dev.senzifox.dualgate.text.Message;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.Holder;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+
+public final class PasswordCommand {
+	private PasswordCommand() {
+	}
+
+	public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+		dispatcher.register(Commands.literal("password")
+			.then(Commands.literal("change").executes(context -> openChangeDialog(context.getSource()))));
+	}
+
+	public static void submitChange(DualgateRuntime runtime, ServerPlayer player, CompoundTag inputs) {
+		String name = player.getGameProfile().name();
+		Optional<UnlicensedAccount> account = runtime.store().findAccount(name);
+		if (!UnlicensedProfiles.isUnlicensed(player.getGameProfile()) || account.isEmpty()) {
+			return;
+		}
+		DualgateConfig config = runtime.config();
+		String currentPassword = inputs.getStringOr(PasswordDialogs.CURRENT_PASSWORD_INPUT, "");
+		String newPassword = inputs.getStringOr(PasswordDialogs.PASSWORD_INPUT, "");
+		Optional<PasswordProblem> problem = PasswordRules.check(newPassword, inputs.getStringOr(PasswordDialogs.CONFIRMATION_INPUT, ""), config);
+		if (problem.isPresent()) {
+			openDialog(player, config, Optional.of(PasswordDialogs.describe(problem.get(), config)));
+			return;
+		}
+		PasswordHasher hasher = runtime.passwordHasher();
+		String currentHash = account.get().passwordHash();
+		CompletableFuture.supplyAsync(
+			() -> hasher.matches(currentPassword, currentHash) ? Optional.of(hasher.hash(newPassword)) : Optional.<String>empty(),
+			runtime.hashingExecutor()
+		).whenCompleteAsync((newHash, error) -> {
+			if (error != null) {
+				Dualgate.LOGGER.error("Password change of {} failed", name, error);
+				player.sendSystemMessage(Message.PASSWORD_CHANGE_FAILED.text(config.language()).withStyle(ChatFormatting.RED));
+				return;
+			}
+			if (newHash.isEmpty()) {
+				openDialog(player, config, Optional.of(Message.WRONG_CURRENT_PASSWORD.text(config.language())));
+				return;
+			}
+			runtime.store().findAccount(name).ifPresent(stored -> runtime.store().saveAccount(stored.withPasswordHash(newHash.get())));
+			Dualgate.LOGGER.info("{} changed their password", name);
+			player.sendSystemMessage(Message.PASSWORD_CHANGED.text(config.language()).withStyle(ChatFormatting.GREEN));
+		}, runtime.server());
+	}
+
+	private static int openChangeDialog(CommandSourceStack source) throws CommandSyntaxException {
+		ServerPlayer player = source.getPlayerOrException();
+		Optional<DualgateRuntime> runtime = Dualgate.runtime();
+		if (runtime.isEmpty()) {
+			return 0;
+		}
+		DualgateConfig config = runtime.get().config();
+		if (!UnlicensedProfiles.isUnlicensed(player.getGameProfile()) || runtime.get().store().findAccount(player.getGameProfile().name()).isEmpty()) {
+			source.sendFailure(Message.ONLY_UNLICENSED_HAVE_PASSWORDS.text(config.language()));
+			return 0;
+		}
+		openDialog(player, config, Optional.empty());
+		return 1;
+	}
+
+	private static void openDialog(ServerPlayer player, DualgateConfig config, Optional<Component> problem) {
+		player.openDialog(Holder.direct(PasswordDialogs.passwordChange(config.language(), problem)));
+	}
+}

@@ -1,0 +1,218 @@
+package dev.senzifox.dualgate.configuration;
+
+import com.mojang.authlib.GameProfile;
+import dev.senzifox.dualgate.Dualgate;
+import dev.senzifox.dualgate.DualgateRuntime;
+import dev.senzifox.dualgate.PlayerNames;
+import dev.senzifox.dualgate.config.DualgateConfig;
+import dev.senzifox.dualgate.config.Language;
+import dev.senzifox.dualgate.credential.PasswordHasher;
+import dev.senzifox.dualgate.credential.PasswordRules;
+import dev.senzifox.dualgate.credential.PasswordRules.PasswordProblem;
+import dev.senzifox.dualgate.dialog.PasswordDialogs;
+import dev.senzifox.dualgate.login.UnlicensedLogin;
+import dev.senzifox.dualgate.login.UnlicensedProfiles;
+import dev.senzifox.dualgate.storage.UnlicensedAccount;
+import dev.senzifox.dualgate.text.Message;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
+import net.minecraft.core.Holder;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.common.ClientboundClearDialogPacket;
+import net.minecraft.network.protocol.common.ClientboundShowDialogPacket;
+import net.minecraft.server.dialog.Dialog;
+import net.minecraft.server.network.ConfigurationTask;
+import net.minecraft.server.network.ServerConfigurationPacketListenerImpl;
+
+public final class PasswordConfigurationTask implements ConfigurationTask {
+	public static final ConfigurationTask.Type TYPE = new ConfigurationTask.Type("dualgate:password");
+	private static final int DIALOG_CLEAR_TICKS = 20;
+
+	private final DualgateRuntime runtime;
+	private final UnlicensedLogin login;
+	private final ServerConfigurationPacketListenerImpl listener;
+	private final Instant deadline;
+	private int failedAttempts;
+	private boolean isChecking;
+	private boolean isDisconnecting;
+	private Optional<Component> pendingDisconnectReason = Optional.empty();
+	private int ticksUntilDisconnect;
+	private volatile boolean isAuthenticated;
+
+	private PasswordConfigurationTask(DualgateRuntime runtime, UnlicensedLogin login, ServerConfigurationPacketListenerImpl listener) {
+		this.runtime = runtime;
+		this.login = login;
+		this.listener = listener;
+		this.deadline = Instant.now().plusSeconds(runtime.config().loginTimeoutSeconds());
+	}
+
+	public static void enqueueFor(ServerConfigurationPacketListenerImpl listener, DualgateRuntime runtime) {
+		GameProfile profile = listener.getOwner();
+		if (!runtime.server().usesAuthentication() || !UnlicensedProfiles.isUnlicensed(profile)) {
+			return;
+		}
+		Optional<UnlicensedLogin> login = runtime.pendingLogins().find(profile.name())
+			.filter(UnlicensedLogin::isConnected)
+			.filter(pending -> pending.task().isEmpty());
+		if (login.isEmpty()) {
+			Dualgate.LOGGER.error("{} reached configuration with an offline profile but without a pending login", profile.name());
+			listener.disconnect(Message.INTERNAL_ERROR.text(runtime.language()));
+			return;
+		}
+		PasswordConfigurationTask task = new PasswordConfigurationTask(runtime, login.get(), listener);
+		login.get().attach(task);
+		listener.addTask(task);
+	}
+
+	public boolean isFor(ServerConfigurationPacketListenerImpl candidate) {
+		return listener == candidate;
+	}
+
+	@Override
+	public void start(Consumer<Packet<?>> sender) {
+		showDialog(Optional.empty());
+	}
+
+	@Override
+	public boolean tick() {
+		if (pendingDisconnectReason.isPresent()) {
+			if (--ticksUntilDisconnect <= 0) {
+				listener.disconnect(pendingDisconnectReason.get());
+				pendingDisconnectReason = Optional.empty();
+			}
+			return false;
+		}
+		if (isAuthenticated) {
+			runtime.pendingLogins().release(login);
+			return true;
+		}
+		if (Instant.now().isAfter(deadline)) {
+			disconnect(Message.LOGIN_TIMEOUT.text(runtime.language()));
+		}
+		return false;
+	}
+
+	@Override
+	public ConfigurationTask.Type type() {
+		return TYPE;
+	}
+
+	public void submit(CompoundTag inputs) {
+		if (isChecking || isAuthenticated || isDisconnecting) {
+			return;
+		}
+		DualgateConfig config = runtime.config();
+		String password = inputs.getStringOr(PasswordDialogs.PASSWORD_INPUT, "");
+		Optional<UnlicensedAccount> account = runtime.store().findAccount(login.name());
+		if (account.isPresent()) {
+			checkPassword(account.get(), password, config);
+		} else {
+			register(password, inputs.getStringOr(PasswordDialogs.CONFIRMATION_INPUT, ""), config);
+		}
+	}
+
+	public void cancel() {
+		disconnect(Message.LOGIN_CANCELLED.text(runtime.language()));
+	}
+
+	public void release() {
+		runtime.pendingLogins().release(login);
+	}
+
+	private void register(String password, String confirmation, DualgateConfig config) {
+		Optional<PasswordProblem> problem = PasswordRules.check(password, confirmation, config);
+		if (problem.isPresent()) {
+			showDialog(Optional.of(PasswordDialogs.describe(problem.get(), config)));
+			return;
+		}
+		PasswordHasher hasher = runtime.passwordHasher();
+		isChecking = true;
+		CompletableFuture.supplyAsync(() -> hasher.hash(password), runtime.hashingExecutor())
+			.whenCompleteAsync((passwordHash, error) -> {
+				isChecking = false;
+				if (error != null) {
+					fail(error);
+					return;
+				}
+				Instant now = Instant.now();
+				String address = login.address().getHostAddress();
+				runtime.store().saveAccount(new UnlicensedAccount(login.name(), UUIDUtil.createOfflinePlayerUUID(login.name()), passwordHash, now, now, address));
+				runtime.store().disallow(login.name());
+				Dualgate.LOGGER.info("{} registered a password", login.name());
+				authenticate();
+			}, runtime.server());
+	}
+
+	private void checkPassword(UnlicensedAccount account, String password, DualgateConfig config) {
+		PasswordHasher hasher = runtime.passwordHasher();
+		isChecking = true;
+		CompletableFuture.supplyAsync(() -> hasher.matches(password, account.passwordHash()), runtime.hashingExecutor())
+			.whenCompleteAsync((isMatch, error) -> {
+				isChecking = false;
+				if (error != null) {
+					fail(error);
+					return;
+				}
+				if (isMatch) {
+					runtime.store().saveAccount(account.withLogin(Instant.now(), login.address().getHostAddress()));
+					authenticate();
+					return;
+				}
+				rejectPassword(config);
+			}, runtime.server());
+	}
+
+	private void rejectPassword(DualgateConfig config) {
+		failedAttempts++;
+		int attemptsLeft = config.maxLoginAttempts() - failedAttempts;
+		Language language = config.language();
+		if (attemptsLeft > 0) {
+			showDialog(Optional.of(Message.WRONG_PASSWORD.text(language, attemptsLeft)));
+			return;
+		}
+		Dualgate.LOGGER.warn("{} entered a wrong password {} times", login.name(), failedAttempts);
+		runtime.lockouts().lock(PlayerNames.key(login.name()), login.address(), Duration.ofSeconds(config.lockoutSeconds()));
+		disconnect(config.lockoutSeconds() > 0
+			? Message.LOCKED_OUT.text(language, config.lockoutSeconds())
+			: Message.WRONG_PASSWORD.text(language, 0));
+	}
+
+	private void authenticate() {
+		if (isDisconnecting) {
+			return;
+		}
+		isAuthenticated = true;
+		listener.send(ClientboundClearDialogPacket.INSTANCE);
+	}
+
+	private void fail(Throwable error) {
+		Dualgate.LOGGER.error("Password check of {} failed", login.name(), error);
+		disconnect(Message.INTERNAL_ERROR.text(runtime.language()));
+	}
+
+	private void disconnect(Component reason) {
+		if (isDisconnecting) {
+			return;
+		}
+		isDisconnecting = true;
+		runtime.pendingLogins().release(login);
+		listener.send(ClientboundClearDialogPacket.INSTANCE);
+		pendingDisconnectReason = Optional.of(reason);
+		ticksUntilDisconnect = DIALOG_CLEAR_TICKS;
+	}
+
+	private void showDialog(Optional<Component> problem) {
+		Language language = runtime.language();
+		boolean hasAccount = runtime.store().findAccount(login.name()).isPresent();
+		Dialog dialog = hasAccount
+			? PasswordDialogs.login(language, login.name(), problem)
+			: PasswordDialogs.registration(language, login.name(), problem);
+		listener.send(new ClientboundShowDialogPacket(Holder.direct(dialog)));
+	}
+}
