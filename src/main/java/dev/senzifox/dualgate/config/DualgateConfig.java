@@ -13,9 +13,11 @@ public record DualgateConfig(
 	int licenseCacheTtlMinutes,
 	boolean isIpSessionEnabled,
 	int sessionTtlMinutes,
+	String unlicensedPrefix,
 	Language language
 ) {
 	public static final int PASSWORD_MAX_LENGTH = 64;
+	public static final int UNLICENSED_PREFIX_MAX_LENGTH = 8;
 	public static final DualgateConfig DEFAULTS = new DualgateConfig(
 		true,
 		UnlicensedRegistration.ALLOWLIST,
@@ -27,11 +29,13 @@ public record DualgateConfig(
 		60,
 		true,
 		120,
+		"*",
 		Language.RU
 	);
 
 	public DualgateConfig {
 		Objects.requireNonNull(unlicensedRegistration, "unlicensedRegistration must be open or allowlist");
+		Objects.requireNonNull(unlicensedPrefix, "unlicensedPrefix must be a string, empty for no marker");
 		Objects.requireNonNull(language, "language must be en or ru");
 		requireRange("loginTimeoutSeconds", loginTimeoutSeconds, 10, 600);
 		requireRange("maxLoginAttempts", maxLoginAttempts, 1, 20);
@@ -39,6 +43,7 @@ public record DualgateConfig(
 		requireRange("passwordMinLength", passwordMinLength, 1, PASSWORD_MAX_LENGTH);
 		requireRange("hashIterations", hashIterations, 10_000, 10_000_000);
 		requireRange("licenseCacheTtlMinutes", licenseCacheTtlMinutes, 0, 10_080);
+		requireRange("unlicensedPrefix length", unlicensedPrefix.length(), 0, UNLICENSED_PREFIX_MAX_LENGTH);
 		requireRange("sessionTtlMinutes", sessionTtlMinutes, 1, 43_200);
 	}
 

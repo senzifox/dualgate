@@ -3,8 +3,10 @@
 	"package": "dev.senzifox.dualgate.mixin",
 	"compatibilityLevel": "JAVA_${java}",
 	"mixins": [
+		"PlayerMixin",
 		"ServerCommonPacketListenerImplMixin",
-		"ServerLoginPacketListenerImplMixin"
+		"ServerLoginPacketListenerImplMixin",
+		"ServerPlayerMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

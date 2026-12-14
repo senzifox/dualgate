@@ -14,6 +14,7 @@ English | [Русский](README.ru.md)
 - **Registration** - only names added with `/dualgate allow` or any free name, the whitelist entry is added for you
 - **Sessions** - join again from the same address within 2 hours and skip the password
 - **Lockouts** - 3 wrong passwords lock the name for 5 minutes
+- **Prefix** - unlicensed players get a `*` before their name in chat and the tab list
 - **Languages** - English and Russian, picked in the config
 
 <details>
@@ -35,7 +36,7 @@ Admins (permission level 3)
 <details>
 <summary>Config</summary>
 
-`config/dualgate.json` on the server - unlicensed players on or off, open registration, login timeout, wrong password limits and lockouts, password length, hash iterations, sessions, language  
+`config/dualgate.json` on the server - unlicensed players on or off, open registration, login timeout, wrong password limits and lockouts, password length, hash iterations, sessions, unlicensed prefix, language  
 Accounts live in `dualgate/accounts.json` in the server folder
 
 </details>
