@@ -8,22 +8,29 @@ import dev.senzifox.dualgate.DualgateRuntime;
 import dev.senzifox.dualgate.PlayerNames;
 import dev.senzifox.dualgate.config.InvalidConfigException;
 import dev.senzifox.dualgate.config.Language;
+import dev.senzifox.dualgate.migration.PlayerFilesMigration;
 import dev.senzifox.dualgate.storage.AccountStore;
 import dev.senzifox.dualgate.storage.UnlicensedAccount;
 import dev.senzifox.dualgate.text.Message;
+import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.BiFunction;
 import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.arguments.UuidArgument;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.players.NameAndId;
 import net.minecraft.server.players.PlayerList;
 import net.minecraft.server.players.UserWhiteListEntry;
+import net.minecraft.world.level.storage.LevelResource;
 
 public final class DualgateCommand {
 	private static final String NAME_ARGUMENT = "name";
+	private static final String LICENSED_ID_ARGUMENT = "licensedId";
 
 	private DualgateCommand() {
 	}
@@ -34,6 +41,10 @@ public final class DualgateCommand {
 			.then(nameCommand("allow", DualgateCommand::allow))
 			.then(nameCommand("disallow", DualgateCommand::disallow))
 			.then(nameCommand("reset", DualgateCommand::reset))
+			.then(Commands.literal("migrate").then(Commands.argument(NAME_ARGUMENT, StringArgument.word())
+				.executes(context -> withRuntime(context, (source, runtime) -> migrate(source, runtime, StringArgument.getString(context, NAME_ARGUMENT), Optional.empty())))
+				.then(Commands.argument(LICENSED_ID_ARGUMENT, UuidArgument.uuid())
+					.executes(context -> withRuntime(context, (source, runtime) -> migrate(source, runtime, StringArgument.getString(context, NAME_ARGUMENT), Optional.of(UuidArgument.getUuid(context, LICENSED_ID_ARGUMENT))))))))
 			.then(Commands.literal("session").then(Commands.literal("revoke").then(Commands.argument(NAME_ARGUMENT, StringArgument.word())
 				.executes(context -> withRuntime(context, (source, runtime) -> revokeSession(source, runtime, StringArgument.getString(context, NAME_ARGUMENT)))))))
 			.then(Commands.literal("list").executes(context -> withRuntime(context, DualgateCommand::list)))
@@ -102,6 +113,47 @@ public final class DualgateCommand {
 		runtime.store().allow(deleted.get().name());
 		source.sendSuccess(() -> Message.PASSWORD_RESET.text(language, deleted.get().name()), true);
 		return 1;
+	}
+
+	private static int migrate(CommandSourceStack source, DualgateRuntime runtime, String name, Optional<UUID> explicitLicensedId) {
+		Language language = runtime.language();
+		Optional<UnlicensedAccount> account = runtime.store().findAccount(name);
+		if (account.isEmpty()) {
+			source.sendFailure(Message.NO_ACCOUNT.text(language, name));
+			return 0;
+		}
+		Optional<UUID> licensedId = explicitLicensedId.or(() -> runtime.store().findLicensedId(name));
+		if (licensedId.isEmpty()) {
+			source.sendFailure(Message.LICENSED_ID_UNKNOWN.text(language, name));
+			return 0;
+		}
+		PlayerList playerList = runtime.server().getPlayerList();
+		if (playerList.getPlayer(account.get().id()) != null || playerList.getPlayer(licensedId.get()) != null) {
+			source.sendFailure(Message.MIGRATION_PLAYER_ONLINE.text(language));
+			return 0;
+		}
+		MinecraftServer server = runtime.server();
+		PlayerFilesMigration migration = new PlayerFilesMigration(
+			server.getWorldPath(LevelResource.PLAYER_DATA_DIR),
+			server.getWorldPath(LevelResource.PLAYER_STATS_DIR),
+			server.getWorldPath(LevelResource.PLAYER_ADVANCEMENTS_DIR)
+		);
+		try {
+			int movedFiles = migration.migrate(account.get().id(), licensedId.get());
+			runtime.store().deleteAccount(name);
+			runtime.ipSessions().revoke(PlayerNames.key(name));
+			playerList.getWhiteList().remove(NameAndId.createOffline(account.get().name()));
+			Dualgate.LOGGER.info("Migrated {} from {} to {}: {} files", name, account.get().id(), licensedId.get(), movedFiles);
+			source.sendSuccess(() -> Message.MIGRATED.text(language, name, licensedId.get(), movedFiles), true);
+			return movedFiles;
+		} catch (PlayerFilesMigration.TargetFilesExistException exception) {
+			source.sendFailure(Message.MIGRATION_TARGET_EXISTS.text(language, exception.target().getFileName()));
+			return 0;
+		} catch (IOException exception) {
+			Dualgate.LOGGER.error("Migration of {} failed", name, exception);
+			source.sendFailure(Message.INTERNAL_ERROR.text(language));
+			return 0;
+		}
 	}
 
 	private static int revokeSession(CommandSourceStack source, DualgateRuntime runtime, String name) {

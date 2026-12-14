@@ -14,6 +14,7 @@ English | [Русский](README.ru.md)
 - **Registration** - only names added with `/dualgate allow` or any free name, the whitelist entry is added for you
 - **Sessions** - join again from the same address within 2 hours and skip the password
 - **Lockouts** - 3 wrong passwords lock the name for 5 minutes
+- **Migration** - bought a license? `/dualgate migrate` moves inventory, stats and advancements to it
 - **Prefix** - unlicensed players get a `*` before their name in chat and the tab list
 - **Languages** - English and Russian, picked in the config
 
@@ -28,6 +29,7 @@ Admins (permission level 3)
 - `/dualgate allow <name>` lets a name register and adds it to the whitelist
 - `/dualgate disallow <name>` takes the permission back
 - `/dualgate reset <name>` wipes the password, the player sets a new one on the next join
+- `/dualgate migrate <name> [licensed uuid]` moves an unlicensed player to the licensed account, both have to be offline, the uuid can be skipped if the licensed name has joined before. Data from other mods like Open Parties and Claims stays behind
 - `/dualgate session revoke <name>` ends an unlicensed player's session
 - `/dualgate list` shows accounts and names that can register
 - `/dualgate reload` rereads the config

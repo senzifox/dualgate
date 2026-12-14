@@ -107,6 +107,10 @@ public final class AccountStore implements AutoCloseable {
 		return licensedIdsByKey.containsKey(PlayerNames.key(name));
 	}
 
+	public synchronized Optional<UUID> findLicensedId(String name) {
+		return Optional.ofNullable(licensedIdsByKey.get(PlayerNames.key(name)));
+	}
+
 	public synchronized void rememberLicensed(String name, UUID id) {
 		if (!id.equals(licensedIdsByKey.put(PlayerNames.key(name), id))) {
 			scheduleWrite();

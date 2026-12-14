@@ -177,6 +177,22 @@ public enum Message {
 		"%s has no open session.",
 		"У %s нет открытой сессии."
 	),
+	LICENSED_ID_UNKNOWN(
+		"The licensed uuid of %s is not known yet: pass it as the second argument.",
+		"Лицензионный uuid %s пока неизвестен: передайте его вторым аргументом."
+	),
+	MIGRATION_PLAYER_ONLINE(
+		"Both the unlicensed and the licensed accounts must be offline.",
+		"Нелицензионный и лицензионный аккаунты должны быть вне сети."
+	),
+	MIGRATION_TARGET_EXISTS(
+		"Nothing moved: %s already exists for the licensed account.",
+		"Ничего не перенесено: у лицензионного аккаунта уже есть %s."
+	),
+	MIGRATED(
+		"%s moved to %s: %s files. The password is deleted.",
+		"%s перенесён на %s: файлов %s. Пароль удалён."
+	),
 	ACCOUNT_LIST(
 		"Accounts (%s): %s",
 		"Аккаунты (%s): %s"

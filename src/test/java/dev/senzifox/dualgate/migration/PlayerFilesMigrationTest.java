@@ -1,0 +1,60 @@
+package dev.senzifox.dualgate.migration;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class PlayerFilesMigrationTest {
+	private static final UUID FROM = UUID.fromString("7ec2b36f-a85a-3c8b-9a21-6d8060bd1deb");
+	private static final UUID TO = UUID.fromString("31351c6b-0fa4-46ae-8ae2-912bb3dab8ac");
+
+	@TempDir
+	Path directory;
+
+	private Path playerData;
+	private Path stats;
+	private Path advancements;
+	private PlayerFilesMigration migration;
+
+	@BeforeEach
+	void createDirectories() throws Exception {
+		playerData = Files.createDirectories(directory.resolve("data"));
+		stats = Files.createDirectories(directory.resolve("stats"));
+		advancements = Files.createDirectories(directory.resolve("advancements"));
+		migration = new PlayerFilesMigration(playerData, stats, advancements);
+	}
+
+	@Test
+	void movesEveryFileOfThePlayer() throws Exception {
+		Files.writeString(playerData.resolve(FROM + ".dat"), "data");
+		Files.writeString(playerData.resolve(FROM + ".dat_old"), "old");
+		Files.writeString(stats.resolve(FROM + ".json"), "stats");
+		assertEquals(3, migration.migrate(FROM, TO));
+		assertEquals("data", Files.readString(playerData.resolve(TO + ".dat")));
+		assertEquals("stats", Files.readString(stats.resolve(TO + ".json")));
+		assertFalse(Files.exists(playerData.resolve(FROM + ".dat")));
+	}
+
+	@Test
+	void movesNothingWhenThePlayerNeverJoined() throws Exception {
+		assertEquals(0, migration.migrate(FROM, TO));
+	}
+
+	@Test
+	void refusesToOverwriteAndKeepsEverythingInPlace() throws Exception {
+		Files.writeString(playerData.resolve(FROM + ".dat"), "data");
+		Files.writeString(stats.resolve(FROM + ".json"), "stats");
+		Files.writeString(stats.resolve(TO + ".json"), "existing");
+		assertThrows(PlayerFilesMigration.TargetFilesExistException.class, () -> migration.migrate(FROM, TO));
+		assertTrue(Files.exists(playerData.resolve(FROM + ".dat")));
+		assertEquals("existing", Files.readString(stats.resolve(TO + ".json")));
+	}
+}
