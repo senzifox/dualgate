@@ -185,6 +185,7 @@ public final class PasswordConfigurationTask implements ConfigurationTask {
 					return;
 				}
 				if (isMatch) {
+					runtime.lockouts().clear(PlayerNames.key(login.name()), login.address());
 					runtime.store().saveAccount(account.withLogin(Instant.now(), login.address().getHostAddress()));
 					authenticate();
 					return;
@@ -195,16 +196,30 @@ public final class PasswordConfigurationTask implements ConfigurationTask {
 
 	private void rejectPassword(DualgateConfig config) {
 		failedAttempts++;
+		Duration baseLockout = Duration.ofSeconds(config.lockoutSeconds());
+		boolean isAddressOverLimit = runtime.lockouts().recordFailure(
+			login.address(),
+			Duration.ofSeconds(config.failureWindowSeconds()),
+			config.maxFailuresPerAddress()
+		);
+		if (isAddressOverLimit) {
+			Dualgate.LOGGER.warn("{} made too many wrong passwords in {} seconds, locking the address", login.address().getHostAddress(), config.failureWindowSeconds());
+			disconnectLocked(runtime.lockouts().lockAddress(login.address(), baseLockout));
+			return;
+		}
 		int attemptsLeft = config.maxLoginAttempts() - failedAttempts;
 		if (attemptsLeft > 0) {
 			showDialog(Optional.of(Message.WRONG_PASSWORD.text(language, attemptsLeft)));
 			return;
 		}
 		Dualgate.LOGGER.warn("{} entered a wrong password {} times", login.name(), failedAttempts);
-		runtime.lockouts().lock(PlayerNames.key(login.name()), login.address(), Duration.ofSeconds(config.lockoutSeconds()));
-		disconnect(config.lockoutSeconds() > 0
-			? Message.LOCKED_OUT.text(language, config.lockoutSeconds())
-			: Message.WRONG_PASSWORD.text(language, 0));
+		disconnectLocked(runtime.lockouts().lock(PlayerNames.key(login.name()), login.address(), baseLockout));
+	}
+
+	private void disconnectLocked(Duration lockout) {
+		disconnect(lockout.isZero()
+			? Message.WRONG_PASSWORD.text(language, 0)
+			: Message.LOCKED_OUT.text(language, Math.max(1, lockout.toSeconds())));
 	}
 
 	private void authenticate() {

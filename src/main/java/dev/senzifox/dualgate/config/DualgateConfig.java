@@ -8,6 +8,8 @@ public record DualgateConfig(
 	int loginTimeoutSeconds,
 	int maxLoginAttempts,
 	int lockoutSeconds,
+	int maxFailuresPerAddress,
+	int failureWindowSeconds,
 	int passwordMinLength,
 	int hashIterations,
 	int licenseCacheTtlMinutes,
@@ -24,6 +26,8 @@ public record DualgateConfig(
 		60,
 		3,
 		300,
+		10,
+		600,
 		6,
 		600_000,
 		60,
@@ -40,6 +44,8 @@ public record DualgateConfig(
 		requireRange("loginTimeoutSeconds", loginTimeoutSeconds, 10, 600);
 		requireRange("maxLoginAttempts", maxLoginAttempts, 1, 20);
 		requireRange("lockoutSeconds", lockoutSeconds, 0, 86_400);
+		requireRange("maxFailuresPerAddress", maxFailuresPerAddress, 1, 10_000);
+		requireRange("failureWindowSeconds", failureWindowSeconds, 10, 86_400);
 		requireRange("passwordMinLength", passwordMinLength, 1, PASSWORD_MAX_LENGTH);
 		requireRange("hashIterations", hashIterations, 10_000, 10_000_000);
 		requireRange("licenseCacheTtlMinutes", licenseCacheTtlMinutes, 0, 10_080);

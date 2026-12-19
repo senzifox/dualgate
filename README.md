@@ -13,7 +13,7 @@ English | [Русский](README.ru.md)
 - **Mojang down** - unlicensed players with a password still get in, new names wait until Mojang is back
 - **Registration** - only names added with `/dualgate allow` or any free name, the whitelist entry is added for you
 - **Sessions** - join again from the same address within 2 hours and skip the password
-- **Lockouts** - 3 wrong passwords lock the name for 5 minutes
+- **Lockouts** - 3 wrong passwords lock the name for 5 minutes, each repeat within a day doubles it
 - **Migration** - bought a license? `/dualgate migrate` moves inventory, stats and advancements to it
 - **Prefix** - unlicensed players get a `*` before their name in chat and the tab list
 - **Languages** - dialogs follow the client language, English and Russian built in
