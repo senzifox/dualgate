@@ -2,7 +2,7 @@ package dev.senzifox.dualgate.dialog;
 
 import dev.senzifox.dualgate.Dualgate;
 import dev.senzifox.dualgate.config.DualgateConfig;
-import dev.senzifox.dualgate.config.Language;
+import dev.senzifox.dualgate.text.Language;
 import dev.senzifox.dualgate.credential.PasswordRules.PasswordProblem;
 import dev.senzifox.dualgate.text.Message;
 import java.util.ArrayList;
@@ -77,11 +77,11 @@ public final class PasswordDialogs {
 		return new MultiActionDialog(common, List.of(customButton(Message.SUBMIT, language, SUBMIT_PASSWORD_CHANGE)), Optional.of(cancel), 1);
 	}
 
-	public static Component describe(PasswordProblem problem, DualgateConfig config) {
+	public static Component describe(PasswordProblem problem, DualgateConfig config, Language language) {
 		return switch (problem) {
-			case TOO_SHORT -> Message.PASSWORD_TOO_SHORT.text(config.language(), config.passwordMinLength());
-			case TOO_LONG -> Message.PASSWORD_TOO_LONG.text(config.language(), DualgateConfig.PASSWORD_MAX_LENGTH);
-			case MISMATCH -> Message.PASSWORD_MISMATCH.text(config.language());
+			case TOO_SHORT -> Message.PASSWORD_TOO_SHORT.text(language, config.passwordMinLength());
+			case TOO_LONG -> Message.PASSWORD_TOO_LONG.text(language, DualgateConfig.PASSWORD_MAX_LENGTH);
+			case MISMATCH -> Message.PASSWORD_MISMATCH.text(language);
 		};
 	}
 

@@ -27,7 +27,7 @@ class ConfigFileTest {
 		Files.writeString(path, "{\"unlicensedRegistration\": \"open\", \"language\": \"en\"}");
 		DualgateConfig config = new ConfigFile(path).load();
 		assertEquals(UnlicensedRegistration.OPEN, config.unlicensedRegistration());
-		assertEquals(Language.EN, config.language());
+		assertEquals("en", config.language());
 		assertEquals(DualgateConfig.DEFAULTS.maxLoginAttempts(), config.maxLoginAttempts());
 		assertTrue(Files.readString(path).contains("maxLoginAttempts"));
 	}

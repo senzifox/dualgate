@@ -16,7 +16,7 @@ English | [Русский](README.ru.md)
 - **Lockouts** - 3 wrong passwords lock the name for 5 minutes
 - **Migration** - bought a license? `/dualgate migrate` moves inventory, stats and advancements to it
 - **Prefix** - unlicensed players get a `*` before their name in chat and the tab list
-- **Languages** - English and Russian, picked in the config
+- **Languages** - dialogs follow the client language, English and Russian built in
 
 <details>
 <summary>Commands</summary>
@@ -32,14 +32,15 @@ Admins (permission level 3)
 - `/dualgate migrate <name> [licensed uuid]` moves an unlicensed player to the licensed account, both have to be offline, the uuid can be skipped if the licensed name has joined before. Data from other mods like Open Parties and Claims stays behind
 - `/dualgate session revoke <name>` ends an unlicensed player's session
 - `/dualgate list` shows accounts and names that can register
-- `/dualgate reload` rereads the config
+- `/dualgate reload` rereads the config and texts
 
 </details>
 <details>
 <summary>Config</summary>
 
-`config/dualgate.json` on the server - unlicensed players on or off, open registration, login timeout, wrong password limits and lockouts, password length, hash iterations, sessions, unlicensed prefix, language  
-Accounts live in `dualgate/accounts.json` in the server folder
+`config/dualgate.json` on the server - unlicensed players on or off, open registration, login timeout, wrong password limits and lockouts, password length, hash iterations, sessions, unlicensed prefix, fallback language  
+Accounts live in `dualgate/accounts.json` in the server folder  
+To change a text or add a language put just the keys you need into `config/dualgate/lang/<code>.json`, like `de.json`
 
 </details>
 <details>

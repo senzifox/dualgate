@@ -5,13 +5,14 @@ import dev.senzifox.dualgate.Dualgate;
 import dev.senzifox.dualgate.DualgateRuntime;
 import dev.senzifox.dualgate.PlayerNames;
 import dev.senzifox.dualgate.config.DualgateConfig;
-import dev.senzifox.dualgate.config.Language;
+import dev.senzifox.dualgate.text.Language;
 import dev.senzifox.dualgate.credential.PasswordHasher;
 import dev.senzifox.dualgate.credential.PasswordRules;
 import dev.senzifox.dualgate.credential.PasswordRules.PasswordProblem;
 import dev.senzifox.dualgate.dialog.PasswordDialogs;
 import dev.senzifox.dualgate.login.UnlicensedLogin;
 import dev.senzifox.dualgate.login.UnlicensedProfiles;
+
 import dev.senzifox.dualgate.storage.UnlicensedAccount;
 import dev.senzifox.dualgate.text.Message;
 import java.time.Duration;
@@ -27,17 +28,22 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.common.ClientboundClearDialogPacket;
 import net.minecraft.network.protocol.common.ClientboundShowDialogPacket;
 import net.minecraft.server.dialog.Dialog;
+import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.network.ConfigurationTask;
 import net.minecraft.server.network.ServerConfigurationPacketListenerImpl;
 
 public final class PasswordConfigurationTask implements ConfigurationTask {
 	public static final ConfigurationTask.Type TYPE = new ConfigurationTask.Type("dualgate:password");
 	private static final int DIALOG_CLEAR_TICKS = 20;
+	private static final int CLIENT_INFORMATION_WAIT_TICKS = 40;
 
 	private final DualgateRuntime runtime;
 	private final UnlicensedLogin login;
 	private final ServerConfigurationPacketListenerImpl listener;
 	private final Instant deadline;
+	private Language language;
+	private boolean isDialogShown;
+	private int ticksWaitingForClientInformation;
 	private int failedAttempts;
 	private boolean isChecking;
 	private boolean isDisconnecting;
@@ -49,6 +55,7 @@ public final class PasswordConfigurationTask implements ConfigurationTask {
 		this.runtime = runtime;
 		this.login = login;
 		this.listener = listener;
+		this.language = runtime.language();
 		this.deadline = Instant.now().plusSeconds(runtime.config().loginTimeoutSeconds());
 	}
 
@@ -94,11 +101,11 @@ public final class PasswordConfigurationTask implements ConfigurationTask {
 
 	@Override
 	public void start(Consumer<Packet<?>> sender) {
-		showDialog(Optional.empty());
 	}
 
 	@Override
 	public boolean tick() {
+		showFirstDialogWhenLanguageIsKnown();
 		if (pendingDisconnectReason.isPresent()) {
 			if (--ticksUntilDisconnect <= 0) {
 				listener.disconnect(pendingDisconnectReason.get());
@@ -111,7 +118,7 @@ public final class PasswordConfigurationTask implements ConfigurationTask {
 			return true;
 		}
 		if (Instant.now().isAfter(deadline)) {
-			disconnect(Message.LOGIN_TIMEOUT.text(runtime.language()));
+			disconnect(Message.LOGIN_TIMEOUT.text(language));
 		}
 		return false;
 	}
@@ -136,7 +143,7 @@ public final class PasswordConfigurationTask implements ConfigurationTask {
 	}
 
 	public void cancel() {
-		disconnect(Message.LOGIN_CANCELLED.text(runtime.language()));
+		disconnect(Message.LOGIN_CANCELLED.text(language));
 	}
 
 	public void release() {
@@ -146,7 +153,7 @@ public final class PasswordConfigurationTask implements ConfigurationTask {
 	private void register(String password, String confirmation, DualgateConfig config) {
 		Optional<PasswordProblem> problem = PasswordRules.check(password, confirmation, config);
 		if (problem.isPresent()) {
-			showDialog(Optional.of(PasswordDialogs.describe(problem.get(), config)));
+			showDialog(Optional.of(PasswordDialogs.describe(problem.get(), config, language)));
 			return;
 		}
 		PasswordHasher hasher = runtime.passwordHasher();
@@ -189,7 +196,6 @@ public final class PasswordConfigurationTask implements ConfigurationTask {
 	private void rejectPassword(DualgateConfig config) {
 		failedAttempts++;
 		int attemptsLeft = config.maxLoginAttempts() - failedAttempts;
-		Language language = config.language();
 		if (attemptsLeft > 0) {
 			showDialog(Optional.of(Message.WRONG_PASSWORD.text(language, attemptsLeft)));
 			return;
@@ -212,7 +218,7 @@ public final class PasswordConfigurationTask implements ConfigurationTask {
 
 	private void fail(Throwable error) {
 		Dualgate.LOGGER.error("Password check of {} failed", login.name(), error);
-		disconnect(Message.INTERNAL_ERROR.text(runtime.language()));
+		disconnect(Message.INTERNAL_ERROR.text(language));
 	}
 
 	private void disconnect(Component reason) {
@@ -226,8 +232,20 @@ public final class PasswordConfigurationTask implements ConfigurationTask {
 		ticksUntilDisconnect = DIALOG_CLEAR_TICKS;
 	}
 
+	private void showFirstDialogWhenLanguageIsKnown() {
+		if (isDialogShown || isDisconnecting) {
+			return;
+		}
+		Optional<ClientInformation> received = ((ClientInformationSource) listener).dualgate$receivedClientInformation();
+		if (received.isEmpty() && ++ticksWaitingForClientInformation < CLIENT_INFORMATION_WAIT_TICKS) {
+			return;
+		}
+		received.ifPresent(information -> language = runtime.languages().forClient(information.language()));
+		isDialogShown = true;
+		showDialog(Optional.empty());
+	}
+
 	private void showDialog(Optional<Component> problem) {
-		Language language = runtime.language();
 		boolean hasAccount = runtime.store().findAccount(login.name()).isPresent();
 		Dialog dialog = hasAccount
 			? PasswordDialogs.login(language, login.name(), problem)

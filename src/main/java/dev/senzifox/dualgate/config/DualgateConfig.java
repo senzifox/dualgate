@@ -14,7 +14,7 @@ public record DualgateConfig(
 	boolean isIpSessionEnabled,
 	int sessionTtlMinutes,
 	String unlicensedPrefix,
-	Language language
+	String language
 ) {
 	public static final int PASSWORD_MAX_LENGTH = 64;
 	public static final int UNLICENSED_PREFIX_MAX_LENGTH = 8;
@@ -30,13 +30,13 @@ public record DualgateConfig(
 		true,
 		120,
 		"*",
-		Language.RU
+		"ru"
 	);
 
 	public DualgateConfig {
 		Objects.requireNonNull(unlicensedRegistration, "unlicensedRegistration must be open or allowlist");
 		Objects.requireNonNull(unlicensedPrefix, "unlicensedPrefix must be a string, empty for no marker");
-		Objects.requireNonNull(language, "language must be en or ru");
+		Objects.requireNonNull(language, "language must be a language code");
 		requireRange("loginTimeoutSeconds", loginTimeoutSeconds, 10, 600);
 		requireRange("maxLoginAttempts", maxLoginAttempts, 1, 20);
 		requireRange("lockoutSeconds", lockoutSeconds, 0, 86_400);

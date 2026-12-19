@@ -6,7 +6,7 @@ import dev.senzifox.dualgate.Dualgate;
 import dev.senzifox.dualgate.DualgateRuntime;
 import dev.senzifox.dualgate.PlayerNames;
 import dev.senzifox.dualgate.config.DualgateConfig;
-import dev.senzifox.dualgate.config.Language;
+import dev.senzifox.dualgate.text.Language;
 import dev.senzifox.dualgate.credential.PasswordHasher;
 import dev.senzifox.dualgate.credential.PasswordRules;
 import dev.senzifox.dualgate.credential.PasswordRules.PasswordProblem;
@@ -45,7 +45,7 @@ public final class PasswordCommand {
 		String newPassword = inputs.getStringOr(PasswordDialogs.PASSWORD_INPUT, "");
 		Optional<PasswordProblem> problem = PasswordRules.check(newPassword, inputs.getStringOr(PasswordDialogs.CONFIRMATION_INPUT, ""), config);
 		if (problem.isPresent()) {
-			openDialog(player, config, Optional.of(PasswordDialogs.describe(problem.get(), config)));
+			openDialog(runtime, player, Optional.of(PasswordDialogs.describe(problem.get(), config, runtime.languageOf(player))));
 			return;
 		}
 		PasswordHasher hasher = runtime.passwordHasher();
@@ -56,17 +56,17 @@ public final class PasswordCommand {
 		).whenCompleteAsync((newHash, error) -> {
 			if (error != null) {
 				Dualgate.LOGGER.error("Password change of {} failed", name, error);
-				player.sendSystemMessage(Message.PASSWORD_CHANGE_FAILED.text(config.language()).withStyle(ChatFormatting.RED));
+				player.sendSystemMessage(Message.PASSWORD_CHANGE_FAILED.text(runtime.languageOf(player)).withStyle(ChatFormatting.RED));
 				return;
 			}
 			if (newHash.isEmpty()) {
-				openDialog(player, config, Optional.of(Message.WRONG_CURRENT_PASSWORD.text(config.language())));
+				openDialog(runtime, player, Optional.of(Message.WRONG_CURRENT_PASSWORD.text(runtime.languageOf(player))));
 				return;
 			}
 			runtime.store().findAccount(name).ifPresent(stored -> runtime.store().saveAccount(stored.withPasswordHash(newHash.get())));
 			runtime.ipSessions().revoke(PlayerNames.key(name));
 			Dualgate.LOGGER.info("{} changed their password", name);
-			player.sendSystemMessage(Message.PASSWORD_CHANGED.text(config.language()).withStyle(ChatFormatting.GREEN));
+			player.sendSystemMessage(Message.PASSWORD_CHANGED.text(runtime.languageOf(player)).withStyle(ChatFormatting.GREEN));
 		}, runtime.server());
 	}
 
@@ -76,12 +76,11 @@ public final class PasswordCommand {
 		if (runtime.isEmpty()) {
 			return 0;
 		}
-		DualgateConfig config = runtime.get().config();
 		if (!UnlicensedProfiles.isUnlicensed(player.getGameProfile()) || runtime.get().store().findAccount(player.getGameProfile().name()).isEmpty()) {
-			source.sendFailure(Message.ONLY_UNLICENSED_HAVE_PASSWORDS.text(config.language()));
+			source.sendFailure(Message.ONLY_UNLICENSED_HAVE_PASSWORDS.text(runtime.get().languageOf(player)));
 			return 0;
 		}
-		openDialog(player, config, Optional.empty());
+		openDialog(runtime.get(), player, Optional.empty());
 		return 1;
 	}
 
@@ -91,7 +90,7 @@ public final class PasswordCommand {
 		if (runtime.isEmpty()) {
 			return 0;
 		}
-		Language language = runtime.get().language();
+		Language language = runtime.get().languageOf(player);
 		if (!UnlicensedProfiles.isUnlicensed(player.getGameProfile()) || runtime.get().store().findAccount(player.getGameProfile().name()).isEmpty()) {
 			source.sendFailure(Message.ONLY_UNLICENSED_HAVE_PASSWORDS.text(language));
 			return 0;
@@ -101,7 +100,7 @@ public final class PasswordCommand {
 		return 1;
 	}
 
-	private static void openDialog(ServerPlayer player, DualgateConfig config, Optional<Component> problem) {
-		player.openDialog(Holder.direct(PasswordDialogs.passwordChange(config.language(), problem)));
+	private static void openDialog(DualgateRuntime runtime, ServerPlayer player, Optional<Component> problem) {
+		player.openDialog(Holder.direct(PasswordDialogs.passwordChange(runtime.languageOf(player), problem)));
 	}
 }

@@ -4,7 +4,7 @@ import dev.senzifox.dualgate.Dualgate;
 import dev.senzifox.dualgate.DualgateRuntime;
 import dev.senzifox.dualgate.PlayerNames;
 import dev.senzifox.dualgate.config.DualgateConfig;
-import dev.senzifox.dualgate.config.Language;
+import dev.senzifox.dualgate.text.Language;
 import dev.senzifox.dualgate.config.UnlicensedRegistration;
 import dev.senzifox.dualgate.license.LicenseVerdict;
 import dev.senzifox.dualgate.license.MojangProfileLookup;
@@ -135,7 +135,7 @@ public final class LoginGate {
 	}
 
 	private LoginRoute rejected(Message message, Object... arguments) {
-		Language language = runtime.config().language();
+		Language language = runtime.language();
 		return new LoginRoute.Rejected(message.text(language, arguments));
 	}
 }

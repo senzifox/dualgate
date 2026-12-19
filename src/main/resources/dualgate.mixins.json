@@ -5,6 +5,7 @@
 	"mixins": [
 		"PlayerMixin",
 		"ServerCommonPacketListenerImplMixin",
+		"ServerConfigurationPacketListenerImplMixin",
 		"ServerLoginPacketListenerImplMixin",
 		"ServerPlayerMixin"
 	],

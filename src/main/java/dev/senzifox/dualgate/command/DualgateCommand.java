@@ -7,7 +7,7 @@ import dev.senzifox.dualgate.Dualgate;
 import dev.senzifox.dualgate.DualgateRuntime;
 import dev.senzifox.dualgate.PlayerNames;
 import dev.senzifox.dualgate.config.InvalidConfigException;
-import dev.senzifox.dualgate.config.Language;
+import dev.senzifox.dualgate.text.Language;
 import dev.senzifox.dualgate.migration.PlayerFilesMigration;
 import dev.senzifox.dualgate.storage.AccountStore;
 import dev.senzifox.dualgate.storage.UnlicensedAccount;
@@ -56,7 +56,7 @@ public final class DualgateCommand {
 			.executes(context -> withRuntime(context, (source, runtime) -> {
 				String name = StringArgument.getString(context, NAME_ARGUMENT);
 				if (!PlayerNames.isAccountName(name)) {
-					source.sendFailure(Message.INVALID_NAME.text(runtime.language()));
+					source.sendFailure(Message.INVALID_NAME.text(runtime.languageOf(source)));
 					return 0;
 				}
 				return action.run(source, runtime, name);
@@ -68,7 +68,7 @@ public final class DualgateCommand {
 	}
 
 	private static int allow(CommandSourceStack source, DualgateRuntime runtime, String name) {
-		Language language = runtime.language();
+		Language language = runtime.languageOf(source);
 		AccountStore store = runtime.store();
 		if (store.isKnownLicensed(name)) {
 			source.sendFailure(Message.LICENSED_NAME.text(language, name));
@@ -89,7 +89,7 @@ public final class DualgateCommand {
 	}
 
 	private static int disallow(CommandSourceStack source, DualgateRuntime runtime, String name) {
-		Language language = runtime.language();
+		Language language = runtime.languageOf(source);
 		Optional<String> removed = runtime.store().disallow(name);
 		if (removed.isEmpty()) {
 			source.sendFailure(Message.NOT_ALLOWED_YET.text(language, name));
@@ -103,7 +103,7 @@ public final class DualgateCommand {
 	}
 
 	private static int reset(CommandSourceStack source, DualgateRuntime runtime, String name) {
-		Language language = runtime.language();
+		Language language = runtime.languageOf(source);
 		Optional<UnlicensedAccount> deleted = runtime.store().deleteAccount(name);
 		if (deleted.isEmpty()) {
 			source.sendFailure(Message.NO_ACCOUNT.text(language, name));
@@ -116,7 +116,7 @@ public final class DualgateCommand {
 	}
 
 	private static int migrate(CommandSourceStack source, DualgateRuntime runtime, String name, Optional<UUID> explicitLicensedId) {
-		Language language = runtime.language();
+		Language language = runtime.languageOf(source);
 		Optional<UnlicensedAccount> account = runtime.store().findAccount(name);
 		if (account.isEmpty()) {
 			source.sendFailure(Message.NO_ACCOUNT.text(language, name));
@@ -157,7 +157,7 @@ public final class DualgateCommand {
 	}
 
 	private static int revokeSession(CommandSourceStack source, DualgateRuntime runtime, String name) {
-		Language language = runtime.language();
+		Language language = runtime.languageOf(source);
 		if (!runtime.ipSessions().revoke(PlayerNames.key(name))) {
 			source.sendFailure(Message.NO_SESSION.text(language, name));
 			return 0;
@@ -167,7 +167,7 @@ public final class DualgateCommand {
 	}
 
 	private static int list(CommandSourceStack source, DualgateRuntime runtime) {
-		Language language = runtime.language();
+		Language language = runtime.languageOf(source);
 		List<String> accountNames = runtime.store().accounts().stream().map(UnlicensedAccount::name).toList();
 		List<String> allowedNames = runtime.store().allowedNames();
 		source.sendSuccess(() -> Message.ACCOUNT_LIST.text(language, accountNames.size(), joined(accountNames, language)), false);
@@ -178,10 +178,10 @@ public final class DualgateCommand {
 	private static int reload(CommandSourceStack source, DualgateRuntime runtime) {
 		try {
 			runtime.reloadConfig();
-			source.sendSuccess(() -> Message.CONFIG_RELOADED.text(runtime.language()), true);
+			source.sendSuccess(() -> Message.CONFIG_RELOADED.text(runtime.languageOf(source)), true);
 			return 1;
 		} catch (InvalidConfigException exception) {
-			source.sendFailure(Message.CONFIG_RELOAD_FAILED.text(runtime.language(), exception.getMessage()));
+			source.sendFailure(Message.CONFIG_RELOAD_FAILED.text(runtime.languageOf(source), exception.getMessage()));
 			return 0;
 		}
 	}
