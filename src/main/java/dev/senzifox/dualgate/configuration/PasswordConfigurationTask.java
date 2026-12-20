@@ -6,6 +6,7 @@ import dev.senzifox.dualgate.DualgateRuntime;
 import dev.senzifox.dualgate.PlayerNames;
 import dev.senzifox.dualgate.config.DualgateConfig;
 import dev.senzifox.dualgate.text.Language;
+import dev.senzifox.dualgate.credential.LoginLockouts;
 import dev.senzifox.dualgate.credential.PasswordHasher;
 import dev.senzifox.dualgate.credential.PasswordRules;
 import dev.senzifox.dualgate.credential.PasswordRules.PasswordProblem;
@@ -44,7 +45,6 @@ public final class PasswordConfigurationTask implements ConfigurationTask {
 	private Language language;
 	private boolean isDialogShown;
 	private int ticksWaitingForClientInformation;
-	private int failedAttempts;
 	private boolean isChecking;
 	private boolean isDisconnecting;
 	private Optional<Component> pendingDisconnectReason = Optional.empty();
@@ -193,25 +193,31 @@ public final class PasswordConfigurationTask implements ConfigurationTask {
 	}
 
 	private void rejectPassword(DualgateConfig config) {
-		failedAttempts++;
 		Duration baseLockout = Duration.ofSeconds(config.lockoutSeconds());
-		boolean isAddressOverLimit = runtime.lockouts().recordFailure(
+		String nameKey = PlayerNames.key(login.name());
+		LoginLockouts.Failure failure = runtime.lockouts().recordFailure(
+			nameKey,
 			login.address(),
 			Duration.ofSeconds(config.failureWindowSeconds()),
 			config.maxFailuresPerAddress()
 		);
-		if (isAddressOverLimit) {
+		if (failure.isAddressOverLimit()) {
 			Dualgate.LOGGER.warn("{} made too many wrong passwords in {} seconds, locking the address", login.address().getHostAddress(), config.failureWindowSeconds());
 			disconnectLocked(runtime.lockouts().lockAddress(login.address(), baseLockout));
 			return;
 		}
-		int attemptsLeft = config.maxLoginAttempts() - failedAttempts;
+		if (failure.isNameOverLimit()) {
+			Dualgate.LOGGER.warn("{} got too many wrong passwords in {} seconds, locking the name for unknown addresses", login.name(), config.failureWindowSeconds());
+			disconnectLocked(runtime.lockouts().lockName(nameKey, baseLockout));
+			return;
+		}
+		int attemptsLeft = config.maxLoginAttempts() - failure.attemptsForNameAndAddress();
 		if (attemptsLeft > 0) {
 			showDialog(Optional.of(Message.WRONG_PASSWORD.text(language, attemptsLeft)));
 			return;
 		}
-		Dualgate.LOGGER.warn("{} entered a wrong password {} times", login.name(), failedAttempts);
-		disconnectLocked(runtime.lockouts().lock(PlayerNames.key(login.name()), login.address(), baseLockout));
+		Dualgate.LOGGER.warn("{} entered a wrong password {} times", login.name(), failure.attemptsForNameAndAddress());
+		disconnectLocked(runtime.lockouts().lock(nameKey, login.address(), baseLockout));
 	}
 
 	private void disconnectLocked(Duration lockout) {

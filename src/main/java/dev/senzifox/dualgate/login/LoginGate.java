@@ -113,11 +113,12 @@ public final class LoginGate {
 		if (!config.allowUnlicensed()) {
 			return rejected(Message.UNLICENSED_DISABLED);
 		}
-		Optional<Duration> lockout = runtime.lockouts().remaining(PlayerNames.key(name), address);
+		Optional<UnlicensedAccount> account = runtime.store().findAccount(name);
+		Optional<Duration> lockout = runtime.lockouts().remaining(PlayerNames.key(name), address, isTrustedAddress(account, address));
 		if (lockout.isPresent()) {
 			return rejected(Message.LOCKED_OUT, Math.max(1, lockout.get().toSeconds()));
 		}
-		Optional<String> expectedName = runtime.store().findAccount(name).map(UnlicensedAccount::name)
+		Optional<String> expectedName = account.map(UnlicensedAccount::name)
 			.or(() -> config.unlicensedRegistration() == UnlicensedRegistration.OPEN ? Optional.of(name) : runtime.store().findAllowedName(name));
 		if (expectedName.isEmpty()) {
 			return rejected(Message.NOT_ALLOWED, name);
@@ -132,6 +133,11 @@ public final class LoginGate {
 			return rejected(Message.ALREADY_LOGGING_IN);
 		}
 		return UNLICENSED;
+	}
+
+	private boolean isTrustedAddress(Optional<UnlicensedAccount> account, InetAddress address) {
+		return account.isPresent() && (address.getHostAddress().equals(account.get().lastAddress())
+			|| runtime.ipSessions().isOpen(PlayerNames.key(account.get().name()), address));
 	}
 
 	private LoginRoute rejected(Message message, Object... arguments) {
