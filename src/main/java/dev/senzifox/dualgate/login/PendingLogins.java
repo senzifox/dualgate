@@ -21,4 +21,12 @@ public final class PendingLogins {
 	public void release(UnlicensedLogin login) {
 		loginsByKey.remove(PlayerNames.key(login.name()), login);
 	}
+
+	public void releaseJoinedPlayer(String name) {
+		loginsByKey.remove(PlayerNames.key(name));
+	}
+
+	public void releaseIfDisconnected(String name) {
+		loginsByKey.computeIfPresent(PlayerNames.key(name), (ignored, existing) -> existing.isConnected() ? existing : null);
+	}
 }

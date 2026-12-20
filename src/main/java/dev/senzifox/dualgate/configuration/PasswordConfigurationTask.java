@@ -73,7 +73,6 @@ public final class PasswordConfigurationTask implements ConfigurationTask {
 			return;
 		}
 		if (hasOpenSession(runtime, login.get())) {
-			runtime.pendingLogins().release(login.get());
 			Dualgate.LOGGER.info("{} joined with an ip session", profile.name());
 			return;
 		}
@@ -114,7 +113,6 @@ public final class PasswordConfigurationTask implements ConfigurationTask {
 			return false;
 		}
 		if (isAuthenticated) {
-			runtime.pendingLogins().release(login);
 			return true;
 		}
 		if (Instant.now().isAfter(deadline)) {

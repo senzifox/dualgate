@@ -1,17 +1,20 @@
 package dev.senzifox.dualgate;
 
+import com.mojang.authlib.GameProfile;
 import dev.senzifox.dualgate.command.DualgateCommand;
 import dev.senzifox.dualgate.command.PasswordCommand;
 import dev.senzifox.dualgate.config.ConfigFile;
 import dev.senzifox.dualgate.config.InvalidConfigException;
 import dev.senzifox.dualgate.configuration.PasswordConfigurationTask;
 import dev.senzifox.dualgate.login.UnlicensedLogin;
+import dev.senzifox.dualgate.login.UnlicensedProfiles;
 import java.io.IOException;
 import java.util.Optional;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerConfigurationConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerConfigurationPacketListenerImpl;
@@ -38,6 +41,8 @@ public final class Dualgate implements ModInitializer {
 			runtime().ifPresent(active -> PasswordConfigurationTask.enqueueFor(listener, active)));
 		ServerConfigurationConnectionEvents.DISCONNECT.register((listener, server) ->
 			runtime().ifPresent(active -> releasePendingLogin(listener, active)));
+		ServerPlayConnectionEvents.JOIN.register((listener, sender, server) ->
+			runtime().ifPresent(active -> releaseJoinedPlayer(listener.player.getGameProfile(), active)));
 		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> {
 			DualgateCommand.register(dispatcher);
 			PasswordCommand.register(dispatcher);
@@ -66,10 +71,18 @@ public final class Dualgate implements ModInitializer {
 	}
 
 	private static void releasePendingLogin(ServerConfigurationPacketListenerImpl listener, DualgateRuntime active) {
-		active.pendingLogins().find(listener.getOwner().name())
+		String name = listener.getOwner().name();
+		active.pendingLogins().find(name)
 			.flatMap(UnlicensedLogin::task)
 			.filter(task -> task.isFor(listener))
 			.ifPresent(PasswordConfigurationTask::release);
+		active.pendingLogins().releaseIfDisconnected(name);
+	}
+
+	private static void releaseJoinedPlayer(GameProfile profile, DualgateRuntime active) {
+		if (UnlicensedProfiles.isUnlicensed(profile)) {
+			active.pendingLogins().releaseJoinedPlayer(profile.name());
+		}
 	}
 
 	private static void warnAboutServerProperties(MinecraftServer server) {
