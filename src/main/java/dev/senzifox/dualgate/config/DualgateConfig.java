@@ -16,7 +16,8 @@ public record DualgateConfig(
 	boolean isIpSessionEnabled,
 	int sessionTtlMinutes,
 	String unlicensedPrefix,
-	String language
+	String language,
+	String ledgerDatabasePath
 ) {
 	public static final int PASSWORD_MAX_LENGTH = 64;
 	public static final int UNLICENSED_PREFIX_MAX_LENGTH = 8;
@@ -34,13 +35,15 @@ public record DualgateConfig(
 		true,
 		120,
 		"*",
-		"ru"
+		"ru",
+		""
 	);
 
 	public DualgateConfig {
 		Objects.requireNonNull(unlicensedRegistration, "unlicensedRegistration must be open or allowlist");
 		Objects.requireNonNull(unlicensedPrefix, "unlicensedPrefix must be a string, empty for no marker");
 		Objects.requireNonNull(language, "language must be a language code");
+		Objects.requireNonNull(ledgerDatabasePath, "ledgerDatabasePath must be a path, empty to skip Ledger");
 		requireRange("loginTimeoutSeconds", loginTimeoutSeconds, 10, 600);
 		requireRange("maxLoginAttempts", maxLoginAttempts, 1, 20);
 		requireRange("lockoutSeconds", lockoutSeconds, 0, 86_400);

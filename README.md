@@ -15,7 +15,7 @@ English | [Русский](README.ru.md)
 - **Sessions** - join again from the same address within 2 hours and skip the password
 - **Lockouts** - 3 wrong passwords lock the name for 5 minutes, each repeat within a day doubles it
 - **Encryption** - an unlicensed player's connection is encrypted just like a licensed one
-- **Migration** - bought a license? `/dualgate migrate` moves inventory, stats and advancements to it
+- **Migration** - bought a license? `/dualgate migrate` moves inventory, stats, advancements and [Ledger](https://modrinth.com/mod/ledger) records to it
 - **Prefix** - unlicensed players get a `*` before their name in chat and the tab list
 - **Languages** - dialogs follow the client language, English and Russian built in
 
@@ -39,7 +39,7 @@ Admins (permission level 3)
 <details>
 <summary>Config</summary>
 
-`config/dualgate.json` on the server - unlicensed players on or off, open registration, login timeout, wrong password limits and lockouts, password length, hash iterations, sessions, unlicensed prefix, fallback language  
+`config/dualgate.json` on the server - unlicensed players on or off, open registration, login timeout, wrong password limits and lockouts, password length, hash iterations, sessions, unlicensed prefix, fallback language, path to the Ledger database  
 Accounts live in `dualgate/accounts.json` in the server folder  
 To change a text or add a language put just the keys you need into `config/dualgate/lang/<code>.json`, like `de.json`
 

@@ -8,11 +8,13 @@ import dev.senzifox.dualgate.DualgateRuntime;
 import dev.senzifox.dualgate.PlayerNames;
 import dev.senzifox.dualgate.config.InvalidConfigException;
 import dev.senzifox.dualgate.text.Language;
+import dev.senzifox.dualgate.migration.LedgerDatabaseMigration;
 import dev.senzifox.dualgate.migration.PlayerFilesMigration;
 import dev.senzifox.dualgate.storage.AccountStore;
 import dev.senzifox.dualgate.storage.UnlicensedAccount;
 import dev.senzifox.dualgate.text.Message;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -140,11 +142,16 @@ public final class DualgateCommand {
 		);
 		try {
 			int movedFiles = migration.migrate(account.get().id(), licensedId.get());
+			Optional<Integer> movedActions = migrateLedger(source, runtime, language, account.get(), licensedId.get());
+			if (movedActions.isEmpty()) {
+				return 0;
+			}
 			runtime.store().deleteAccount(name);
 			runtime.ipSessions().revoke(PlayerNames.key(name));
 			playerList.getWhiteList().remove(NameAndId.createOffline(account.get().name()));
 			Dualgate.LOGGER.info("Migrated {} from {} to {}: {} files", name, account.get().id(), licensedId.get(), movedFiles);
 			source.sendSuccess(() -> Message.MIGRATED.text(language, name, licensedId.get(), movedFiles), true);
+			movedActions.filter(count -> count > 0).ifPresent(count -> source.sendSuccess(() -> Message.LEDGER_MIGRATED.text(language, count), true));
 			return movedFiles;
 		} catch (PlayerFilesMigration.TargetFilesExistException exception) {
 			source.sendFailure(Message.MIGRATION_TARGET_EXISTS.text(language, exception.target().getFileName()));
@@ -153,6 +160,21 @@ public final class DualgateCommand {
 			Dualgate.LOGGER.error("Migration of {} failed", name, exception);
 			source.sendFailure(Message.INTERNAL_ERROR.text(language));
 			return 0;
+		}
+	}
+
+	private static Optional<Integer> migrateLedger(CommandSourceStack source, DualgateRuntime runtime, Language language, UnlicensedAccount account, UUID licensedId) {
+		String ledgerDatabasePath = runtime.config().ledgerDatabasePath();
+		if (ledgerDatabasePath.isBlank()) {
+			return Optional.of(0);
+		}
+		Path databaseFile = runtime.server().getServerDirectory().resolve(ledgerDatabasePath);
+		try {
+			return Optional.of(new LedgerDatabaseMigration(databaseFile).migrate(account.id(), licensedId, account.name()));
+		} catch (LedgerDatabaseMigration.LedgerMigrationException exception) {
+			Dualgate.LOGGER.error("Ledger migration of {} failed", account.name(), exception);
+			source.sendFailure(Message.LEDGER_FAILED.text(language, exception.getMessage()));
+			return Optional.empty();
 		}
 	}
 

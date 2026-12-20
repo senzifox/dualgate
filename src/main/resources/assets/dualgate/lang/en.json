@@ -46,6 +46,8 @@
   "migration_player_online": "Both the unlicensed and the licensed accounts must be offline.",
   "migration_target_exists": "Nothing moved: %s already exists for the licensed account.",
   "migrated": "%s moved to %s: %s files. The password is deleted.",
+  "ledger_migrated": "Ledger: %s actions moved to the licensed account.",
+  "ledger_failed": "Files are moved, but Ledger failed: %s. Fix the cause and repeat the command.",
   "account_list": "Accounts (%s): %s",
   "allowlist": "Allowed to register (%s): %s",
   "empty_list": "none",
