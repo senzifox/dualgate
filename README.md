@@ -71,3 +71,6 @@ Build with `./gradlew build collectJars`, jar in `build/libs/`
 
 ## Feedback
 For bugs, ideas or any other questions, [open an issue](https://github.com/senzifox/dualgate/issues) or [dm me](https://senzi.dev)
+
+## Credits
+Copyright (c) 2026 senzifox, [GPL-3.0](LICENSE)

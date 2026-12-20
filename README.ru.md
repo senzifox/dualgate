@@ -71,3 +71,6 @@
 
 ## Обратная связь
 С багами, идеями или любыми другими вопросами пиши в [issues](https://github.com/senzifox/dualgate/issues) или [мне лично](https://senzi.dev)
+
+## Благодарности
+Copyright (c) 2026 senzifox, [GPL-3.0](LICENSE)

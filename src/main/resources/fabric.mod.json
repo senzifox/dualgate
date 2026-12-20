@@ -11,6 +11,7 @@
 		"sources": "https://github.com/senzifox/dualgate",
 		"issues": "https://github.com/senzifox/dualgate/issues"
 	},
+	"license": "GPL-3.0-only",
 	"environment": "server",
 	"entrypoints": {
 		"main": [

@@ -54,6 +54,12 @@ tasks {
 		filesMatching("*.mixins.json") { expand(expansions) }
 	}
 
+	withType<Jar> {
+		val modId = sc.properties["mod.id"]
+		inputs.property("modId", modId)
+		from(rootProject.file("LICENSE")) { rename { "${it}_$modId" } }
+	}
+
 	register<Copy>("collectJars") {
 		group = "build"
 		from(loomx.modJar.flatMap { it.archiveFile }, loomx.modSourcesJar.flatMap { it.archiveFile })
