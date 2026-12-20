@@ -12,6 +12,7 @@
 		"issues": "https://github.com/senzifox/dualgate/issues"
 	},
 	"license": "GPL-3.0-only",
+	"icon": "assets/dualgate/icon.png",
 	"environment": "server",
 	"entrypoints": {
 		"main": [
