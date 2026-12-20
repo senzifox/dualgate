@@ -14,6 +14,7 @@ English | [Русский](README.ru.md)
 - **Registration** - only names added with `/dualgate allow` or any free name, the whitelist entry is added for you
 - **Sessions** - join again from the same address within 2 hours and skip the password
 - **Lockouts** - 3 wrong passwords lock the name for 5 minutes, each repeat within a day doubles it
+- **Encryption** - an unlicensed player's connection is encrypted just like a licensed one
 - **Migration** - bought a license? `/dualgate migrate` moves inventory, stats and advancements to it
 - **Prefix** - unlicensed players get a `*` before their name in chat and the tab list
 - **Languages** - dialogs follow the client language, English and Russian built in
@@ -49,7 +50,7 @@ To change a text or add a language put just the keys you need into `config/dualg
 - The mod weakens `online-mode`, an unlicensed account is only as safe as its password
 - Unlicensed names are case sensitive, `Steve` and `steve` are different players
 - Passwords are stored as salted PBKDF2-HMAC-SHA256 hashes and never hit the log, but the dialog shows the password while you type it
-- An unlicensed player's connection isn't encrypted, the password goes over the network in plain text
+- Encryption hides the password from sniffing but not from an active man in the middle, an unlicensed player can't verify the server
 - Sessions and lockouts go by IP, behind CGNAT, a shared VPN or playit without PROXY protocol players share an address, so set `isIpSessionEnabled` to `false` there
 - Mojang API lookups are capped at 10 a minute per address
 - An unlicensed player can't kick an online player by joining with the same name

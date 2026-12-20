@@ -6,6 +6,7 @@
 		"PlayerMixin",
 		"ServerCommonPacketListenerImplMixin",
 		"ServerConfigurationPacketListenerImplMixin",
+		"ServerLoginAuthenticationThreadMixin",
 		"ServerLoginPacketListenerImplMixin",
 		"ServerPlayerMixin"
 	],

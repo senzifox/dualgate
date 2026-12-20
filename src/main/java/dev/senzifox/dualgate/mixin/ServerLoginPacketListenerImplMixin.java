@@ -1,10 +1,9 @@
 package dev.senzifox.dualgate.mixin;
 
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.senzifox.dualgate.Dualgate;
 import dev.senzifox.dualgate.DualgateRuntime;
 import dev.senzifox.dualgate.login.LoginRoute;
+import dev.senzifox.dualgate.login.UnlicensedRouteSource;
 import dev.senzifox.dualgate.text.Message;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -19,10 +18,11 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ServerLoginPacketListenerImpl.class)
-public abstract class ServerLoginPacketListenerImplMixin {
+public abstract class ServerLoginPacketListenerImplMixin implements UnlicensedRouteSource {
 	@Shadow
 	@Final
 	MinecraftServer server;
@@ -64,9 +64,18 @@ public abstract class ServerLoginPacketListenerImplMixin {
 		route.whenComplete((decided, error) -> dualgate$resumeHello(packet, decided, error, runtime.get()));
 	}
 
-	@WrapOperation(method = "handleHello", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/MinecraftServer;usesAuthentication()Z"))
-	private boolean dualgate$skipAuthenticationForUnlicensed(MinecraftServer instance, Operation<Boolean> original) {
-		return !(dualgate$route instanceof LoginRoute.Unlicensed) && original.call(instance);
+	@ModifyArg(
+		method = "handleHello",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/util/crypto/SessionKeyExchange$ServerSideFactory;createServerSide(Lio/netty/channel/ChannelId;Ljava/lang/String;IZ)Lnet/minecraft/util/crypto/SessionKeyExchange;"),
+		index = 3
+	)
+	private boolean dualgate$skipAuthenticationRequestForUnlicensed(boolean isAuthenticationRequested) {
+		return isAuthenticationRequested && !dualgate$isUnlicensedRoute();
+	}
+
+	@Override
+	public boolean dualgate$isUnlicensedRoute() {
+		return dualgate$route instanceof LoginRoute.Unlicensed;
 	}
 
 	@Unique
