@@ -12,15 +12,25 @@ import dev.senzifox.dualgate.session.IpSessions;
 import dev.senzifox.dualgate.storage.AccountStore;
 import dev.senzifox.dualgate.text.Languages;
 import java.io.IOException;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
 public final class DualgateRuntime implements AutoCloseable {
 	private static final int HASHING_THREADS = 2;
+	private static final int HASHING_QUEUE_CAPACITY = 16;
 
 	private final MinecraftServer server;
 	private final ConfigFile configFile;
@@ -30,6 +40,7 @@ public final class DualgateRuntime implements AutoCloseable {
 	private final IpSessions ipSessions = new IpSessions();
 	private final LoginGate loginGate = new LoginGate(this);
 	private final ExecutorService hashingExecutor;
+	private final Set<UUID> playersChangingPassword = ConcurrentHashMap.newKeySet();
 	private volatile DualgateConfig config;
 	private volatile Languages languages;
 
@@ -40,11 +51,18 @@ public final class DualgateRuntime implements AutoCloseable {
 		this.languages = languages;
 		this.store = store;
 		AtomicInteger threadNumber = new AtomicInteger();
-		this.hashingExecutor = Executors.newFixedThreadPool(HASHING_THREADS, runnable -> {
-			Thread thread = new Thread(runnable, "Dualgate hashing #" + threadNumber.incrementAndGet());
-			thread.setDaemon(true);
-			return thread;
-		});
+		this.hashingExecutor = new ThreadPoolExecutor(
+			HASHING_THREADS,
+			HASHING_THREADS,
+			0,
+			TimeUnit.MILLISECONDS,
+			new ArrayBlockingQueue<>(HASHING_QUEUE_CAPACITY),
+			runnable -> {
+				Thread thread = new Thread(runnable, "Dualgate hashing #" + threadNumber.incrementAndGet());
+				thread.setDaemon(true);
+				return thread;
+			}
+		);
 	}
 
 	public static DualgateRuntime start(MinecraftServer server, ConfigFile configFile) throws InvalidConfigException, IOException {
@@ -117,8 +135,21 @@ public final class DualgateRuntime implements AutoCloseable {
 		return new PasswordHasher(config.hashIterations());
 	}
 
-	public ExecutorService hashingExecutor() {
-		return hashingExecutor;
+	public <T> CompletableFuture<T> hashAsync(Supplier<T> hashing) {
+		try {
+			return CompletableFuture.supplyAsync(hashing, hashingExecutor);
+		} catch (RejectedExecutionException exception) {
+			return CompletableFuture.failedFuture(exception);
+		}
+	}
+
+	public static boolean isHashingBusy(Throwable error) {
+		Throwable cause = error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
+		return cause instanceof RejectedExecutionException;
+	}
+
+	public Set<UUID> playersChangingPassword() {
+		return playersChangingPassword;
 	}
 
 	@Override

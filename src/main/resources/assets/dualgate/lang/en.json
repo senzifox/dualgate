@@ -11,6 +11,7 @@
   "login_timeout": "The password was not entered in time.",
   "login_cancelled": "You left the login screen.",
   "internal_error": "Login failed because of a server error.",
+  "server_busy": "The server is busy checking passwords. Try again in a minute.",
   "login_title": "Login",
   "login_body": "Enter the password for %s.",
   "registration_title": "Registration",

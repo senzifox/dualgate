@@ -19,7 +19,6 @@ import dev.senzifox.dualgate.text.Message;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import net.minecraft.core.Holder;
 import net.minecraft.core.UUIDUtil;
@@ -156,7 +155,7 @@ public final class PasswordConfigurationTask implements ConfigurationTask {
 		}
 		PasswordHasher hasher = runtime.passwordHasher();
 		isChecking = true;
-		CompletableFuture.supplyAsync(() -> hasher.hash(password), runtime.hashingExecutor())
+		runtime.hashAsync(() -> hasher.hash(password))
 			.whenCompleteAsync((passwordHash, error) -> {
 				isChecking = false;
 				if (error != null) {
@@ -173,9 +172,13 @@ public final class PasswordConfigurationTask implements ConfigurationTask {
 	}
 
 	private void checkPassword(UnlicensedAccount account, String password, DualgateConfig config) {
+		if (password.length() > DualgateConfig.PASSWORD_MAX_LENGTH) {
+			rejectPassword(config);
+			return;
+		}
 		PasswordHasher hasher = runtime.passwordHasher();
 		isChecking = true;
-		CompletableFuture.supplyAsync(() -> hasher.matches(password, account.passwordHash()), runtime.hashingExecutor())
+		runtime.hashAsync(() -> hasher.matches(password, account.passwordHash()))
 			.whenCompleteAsync((isMatch, error) -> {
 				isChecking = false;
 				if (error != null) {
@@ -236,6 +239,11 @@ public final class PasswordConfigurationTask implements ConfigurationTask {
 	}
 
 	private void fail(Throwable error) {
+		if (DualgateRuntime.isHashingBusy(error)) {
+			Dualgate.LOGGER.warn("Too many password checks are queued, turning away {}", login.name());
+			disconnect(Message.SERVER_BUSY.text(language));
+			return;
+		}
 		Dualgate.LOGGER.error("Password check of {} failed", login.name(), error);
 		disconnect(Message.INTERNAL_ERROR.text(language));
 	}
