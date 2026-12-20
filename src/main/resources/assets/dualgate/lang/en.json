@@ -2,7 +2,7 @@
   "invalid_name": "Your name must be 3 to 16 Latin letters, digits or underscores.",
   "license_check_unavailable": "Could not check your name with Mojang. Try again later.",
   "unlicensed_disabled": "This server only accepts licensed accounts.",
-  "not_allowed": "The name %s is not allowed yet. Ask an admin to run /dualgate allow %s.",
+  "not_allowed": "The name %s is not on the list.",
   "name_case_mismatch": "Join as %s: letter case matters.",
   "already_online": "A player with this name is already on the server.",
   "already_logging_in": "Someone is already logging in with this name.",

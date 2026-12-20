@@ -120,7 +120,7 @@ public final class LoginGate {
 		Optional<String> expectedName = runtime.store().findAccount(name).map(UnlicensedAccount::name)
 			.or(() -> config.unlicensedRegistration() == UnlicensedRegistration.OPEN ? Optional.of(name) : runtime.store().findAllowedName(name));
 		if (expectedName.isEmpty()) {
-			return rejected(Message.NOT_ALLOWED, name, name);
+			return rejected(Message.NOT_ALLOWED, name);
 		}
 		if (!expectedName.get().equals(name)) {
 			return rejected(Message.NAME_CASE_MISMATCH, expectedName.get());
