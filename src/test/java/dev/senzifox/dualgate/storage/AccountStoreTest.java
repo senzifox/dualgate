@@ -2,8 +2,11 @@ package dev.senzifox.dualgate.storage;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
@@ -54,5 +57,33 @@ class AccountStoreTest {
 		assertEquals(Optional.of("Alex"), store.disallow("alex"));
 		assertEquals(List.of(), store.allowedNames());
 		store.close();
+	}
+
+	@Test
+	void refusesAnEmptyFile() throws Exception {
+		Path file = directory.resolve("accounts.json");
+		Files.writeString(file, "  \n");
+		IOException exception = assertThrows(IOException.class, () -> AccountStore.open(file));
+		assertTrue(exception.getMessage().contains(file.toString()));
+	}
+
+	@Test
+	void refusesADamagedFile() throws Exception {
+		Path file = directory.resolve("accounts.json");
+		Files.writeString(file, "{\"accounts\": [");
+		IOException exception = assertThrows(IOException.class, () -> AccountStore.open(file));
+		assertTrue(exception.getMessage().contains(file.toString()));
+	}
+
+	@Test
+	void keepsThePreviousVersionAsBackup() throws Exception {
+		Path file = directory.resolve("accounts.json");
+		AccountStore store = AccountStore.open(file);
+		store.allow("Alex");
+		store.allow("Steve");
+		store.close();
+		AccountStore backup = AccountStore.open(directory.resolve("accounts.json.bak"));
+		assertEquals(List.of("Alex"), backup.allowedNames());
+		backup.close();
 	}
 }

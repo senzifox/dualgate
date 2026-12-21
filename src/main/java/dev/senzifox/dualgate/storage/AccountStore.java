@@ -9,9 +9,13 @@ import com.google.gson.stream.JsonWriter;
 import dev.senzifox.dualgate.PlayerNames;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -48,11 +52,17 @@ public final class AccountStore implements AutoCloseable {
 
 	public static AccountStore open(Path file) throws IOException {
 		AccountStore store = new AccountStore(file);
-		if (Files.exists(file)) {
-			StoreSnapshot snapshot = GSON.fromJson(Files.readString(file), StoreSnapshot.class);
-			if (snapshot != null) {
-				store.restore(snapshot);
-			}
+		if (Files.notExists(file)) {
+			return store;
+		}
+		String json = Files.readString(file);
+		if (json.isBlank()) {
+			throw new IOException(file + " is empty, restore it from " + backupOf(file).getFileName() + " or delete it to start without accounts");
+		}
+		try {
+			store.restore(GSON.fromJson(json, StoreSnapshot.class));
+		} catch (RuntimeException exception) {
+			throw new IOException(file + " is damaged (" + exception.getMessage() + "), fix it or restore it from " + backupOf(file).getFileName(), exception);
 		}
 		return store;
 	}
@@ -149,8 +159,21 @@ public final class AccountStore implements AutoCloseable {
 	private void writeAtomically(String json) throws IOException {
 		Files.createDirectories(file.getParent());
 		Path temporary = file.resolveSibling(file.getFileName() + ".tmp");
-		Files.writeString(temporary, json + System.lineSeparator());
+		ByteBuffer bytes = ByteBuffer.wrap((json + System.lineSeparator()).getBytes(StandardCharsets.UTF_8));
+		try (FileChannel channel = FileChannel.open(temporary, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE)) {
+			while (bytes.hasRemaining()) {
+				channel.write(bytes);
+			}
+			channel.force(true);
+		}
+		if (Files.exists(file)) {
+			Files.copy(file, backupOf(file), StandardCopyOption.REPLACE_EXISTING);
+		}
 		Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+	}
+
+	private static Path backupOf(Path file) {
+		return file.resolveSibling(file.getFileName() + ".bak");
 	}
 
 	private record StoreSnapshot(List<UnlicensedAccount> accounts, List<String> allowedNames, Map<String, UUID> licensedNames) {
