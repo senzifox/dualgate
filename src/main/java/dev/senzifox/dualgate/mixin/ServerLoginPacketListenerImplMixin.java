@@ -34,6 +34,9 @@ public abstract class ServerLoginPacketListenerImplMixin implements UnlicensedRo
 	@Unique
 	private volatile LoginRoute dualgate$route;
 
+	@Unique
+	private volatile boolean dualgate$isRouting;
+
 	@Shadow
 	public abstract void disconnect(Component reason);
 
@@ -43,6 +46,10 @@ public abstract class ServerLoginPacketListenerImplMixin implements UnlicensedRo
 	@Inject(method = "handleHello", at = @At("HEAD"), cancellable = true)
 	private void dualgate$awaitLoginRoute(ServerboundHelloPacket packet, CallbackInfo callback) {
 		if (dualgate$route != null || connection.isMemoryConnection() || !server.usesAuthentication()) {
+			return;
+		}
+		if (dualgate$isRouting) {
+			callback.cancel();
 			return;
 		}
 		Optional<DualgateRuntime> runtime = Dualgate.runtime();
@@ -61,6 +68,7 @@ public abstract class ServerLoginPacketListenerImplMixin implements UnlicensedRo
 			return;
 		}
 		callback.cancel();
+		dualgate$isRouting = true;
 		route.whenComplete((decided, error) -> dualgate$resumeHello(packet, decided, error, runtime.get()));
 	}
 
