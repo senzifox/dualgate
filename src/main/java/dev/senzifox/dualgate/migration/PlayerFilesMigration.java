@@ -39,7 +39,11 @@ public final class PlayerFilesMigration {
 			}
 		} catch (IOException exception) {
 			for (Path[] move : done.reversed()) {
-				Files.move(move[1], move[0]);
+				try {
+					Files.move(move[1], move[0]);
+				} catch (IOException rollbackException) {
+					exception.addSuppressed(rollbackException);
+				}
 			}
 			throw exception;
 		}

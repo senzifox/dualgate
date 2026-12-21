@@ -8,6 +8,7 @@ import dev.senzifox.dualgate.DualgateRuntime;
 import dev.senzifox.dualgate.PlayerNames;
 import dev.senzifox.dualgate.config.InvalidConfigException;
 import dev.senzifox.dualgate.text.Language;
+import dev.senzifox.dualgate.login.UnlicensedLogin;
 import dev.senzifox.dualgate.migration.LedgerDatabaseMigration;
 import dev.senzifox.dualgate.migration.PlayerFilesMigration;
 import dev.senzifox.dualgate.storage.AccountStore;
@@ -80,8 +81,10 @@ public final class DualgateCommand {
 			source.sendFailure(Message.ALREADY_REGISTERED.text(language, name));
 			return 0;
 		}
+		Optional<String> previouslyAllowed = store.findAllowedName(name).filter(previous -> !previous.equals(name));
 		boolean isNewlyAllowed = store.allow(name);
 		PlayerList playerList = runtime.server().getPlayerList();
+		previouslyAllowed.ifPresent(previous -> playerList.getWhiteList().remove(NameAndId.createOffline(previous)));
 		if (playerList.isUsingWhitelist()) {
 			playerList.getWhiteList().add(new UserWhiteListEntry(NameAndId.createOffline(name)));
 		}
@@ -130,7 +133,8 @@ public final class DualgateCommand {
 			return 0;
 		}
 		PlayerList playerList = runtime.server().getPlayerList();
-		if (playerList.getPlayer(account.get().id()) != null || playerList.getPlayer(licensedId.get()) != null) {
+		boolean isUnlicensedLoggingIn = runtime.pendingLogins().find(name).filter(UnlicensedLogin::isConnected).isPresent();
+		if (isUnlicensedLoggingIn || playerList.getPlayer(account.get().id()) != null || playerList.getPlayer(licensedId.get()) != null) {
 			source.sendFailure(Message.MIGRATION_PLAYER_ONLINE.text(language));
 			return 0;
 		}
