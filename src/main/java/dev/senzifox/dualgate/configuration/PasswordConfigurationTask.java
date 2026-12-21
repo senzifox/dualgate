@@ -172,6 +172,9 @@ public final class PasswordConfigurationTask implements ConfigurationTask {
 					fail(error);
 					return;
 				}
+				if (isGone()) {
+					return;
+				}
 				Instant now = Instant.now();
 				String address = login.address().getHostAddress();
 				runtime.store().saveAccount(new UnlicensedAccount(login.name(), UUIDUtil.createOfflinePlayerUUID(login.name()), passwordHash, now, now, address));
@@ -193,6 +196,9 @@ public final class PasswordConfigurationTask implements ConfigurationTask {
 				isChecking = false;
 				if (error != null) {
 					fail(error);
+					return;
+				}
+				if (isMatch && isGone()) {
 					return;
 				}
 				if (isMatch) {
@@ -237,6 +243,10 @@ public final class PasswordConfigurationTask implements ConfigurationTask {
 		disconnect(lockout.isZero()
 			? Message.WRONG_PASSWORD.text(language, 0)
 			: Message.LOCKED_OUT.text(language, Math.max(1, lockout.toSeconds())));
+	}
+
+	private boolean isGone() {
+		return isDisconnecting || !login.isConnected();
 	}
 
 	private void authenticate() {
