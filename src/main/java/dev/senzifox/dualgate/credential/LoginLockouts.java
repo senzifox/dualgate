@@ -13,6 +13,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class LoginLockouts {
 	public static final Duration MAX_LOCKOUT = Duration.ofDays(1);
 	private static final String ANY = "*";
+	private static final Duration PURGE_INTERVAL = Duration.ofMinutes(1);
 
 	private record Strikes(int count, Instant lastAt) {
 	}
@@ -24,6 +25,7 @@ public final class LoginLockouts {
 	private final Map<String, Instant> lockedUntilByKey = new ConcurrentHashMap<>();
 	private final Map<String, Strikes> strikesByKey = new ConcurrentHashMap<>();
 	private final Map<String, Deque<Instant>> failuresByKey = new ConcurrentHashMap<>();
+	private volatile Instant nextPurgeAt = Instant.MIN;
 
 	public LoginLockouts() {
 		this(Clock.systemUTC());
@@ -35,6 +37,7 @@ public final class LoginLockouts {
 
 	public Failure recordFailure(String nameKey, InetAddress address, Duration window, int maxFailures) {
 		Instant now = clock.instant();
+		purgeExpired(now, window);
 		int attemptsForNameAndAddress = record(key(nameKey, address), now, window);
 		int failuresForAddress = record(key(ANY, address), now, window);
 		int failuresForName = record(nameKey + "|" + ANY, now, window);
@@ -65,15 +68,31 @@ public final class LoginLockouts {
 		failuresByKey.remove(key(nameKey, address));
 	}
 
+	private void purgeExpired(Instant now, Duration window) {
+		if (now.isBefore(nextPurgeAt)) {
+			return;
+		}
+		nextPurgeAt = now.plus(PURGE_INTERVAL);
+		lockedUntilByKey.values().removeIf(until -> !until.isAfter(now));
+		strikesByKey.values().removeIf(strikes -> Duration.between(strikes.lastAt(), now).compareTo(MAX_LOCKOUT) >= 0);
+		for (String key : failuresByKey.keySet()) {
+			failuresByKey.computeIfPresent(key, (ignored, failures) ->
+				failures.isEmpty() || Duration.between(failures.peekLast(), now).compareTo(window) > 0 ? null : failures);
+		}
+	}
+
 	private int record(String key, Instant now, Duration window) {
-		Deque<Instant> failures = failuresByKey.computeIfAbsent(key, ignored -> new ArrayDeque<>());
-		synchronized (failures) {
+		int[] count = new int[1];
+		failuresByKey.compute(key, (ignored, existing) -> {
+			Deque<Instant> failures = existing == null ? new ArrayDeque<>() : existing;
 			failures.addLast(now);
-			while (!failures.isEmpty() && Duration.between(failures.peekFirst(), now).compareTo(window) > 0) {
+			while (Duration.between(failures.peekFirst(), now).compareTo(window) > 0) {
 				failures.removeFirst();
 			}
-			return failures.size();
-		}
+			count[0] = failures.size();
+			return failures;
+		});
+		return count[0];
 	}
 
 	private Duration lock(String key, Duration baseDuration) {
