@@ -1,13 +1,12 @@
 package dev.senzifox.dualgate;
 
-import com.mojang.authlib.GameProfile;
 import dev.senzifox.dualgate.command.DualgateCommand;
 import dev.senzifox.dualgate.command.PasswordCommand;
 import dev.senzifox.dualgate.config.ConfigFile;
 import dev.senzifox.dualgate.config.InvalidConfigException;
 import dev.senzifox.dualgate.configuration.PasswordConfigurationTask;
+import dev.senzifox.dualgate.login.ConnectionSource;
 import dev.senzifox.dualgate.login.UnlicensedLogin;
-import dev.senzifox.dualgate.login.UnlicensedProfiles;
 import java.io.IOException;
 import java.util.Optional;
 import net.fabricmc.api.ModInitializer;
@@ -42,7 +41,7 @@ public final class Dualgate implements ModInitializer {
 		ServerConfigurationConnectionEvents.DISCONNECT.register((listener, server) ->
 			runtime().ifPresent(active -> releasePendingLogin(listener, active)));
 		ServerPlayConnectionEvents.JOIN.register((listener, sender, server) ->
-			runtime().ifPresent(active -> releaseJoinedPlayer(listener.player.getGameProfile(), active)));
+			runtime().ifPresent(active -> active.pendingLogins().releaseOn(listener.player.getGameProfile().name(), ((ConnectionSource) listener).dualgate$connection())));
 		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> {
 			DualgateCommand.register(dispatcher);
 			PasswordCommand.register(dispatcher);
@@ -76,13 +75,7 @@ public final class Dualgate implements ModInitializer {
 			.flatMap(UnlicensedLogin::task)
 			.filter(task -> task.isFor(listener))
 			.ifPresent(PasswordConfigurationTask::release);
-		active.pendingLogins().releaseIfDisconnected(name);
-	}
-
-	private static void releaseJoinedPlayer(GameProfile profile, DualgateRuntime active) {
-		if (UnlicensedProfiles.isUnlicensed(profile)) {
-			active.pendingLogins().releaseJoinedPlayer(profile.name());
-		}
+		active.pendingLogins().releaseOn(name, ((ConnectionSource) listener).dualgate$connection());
 	}
 
 	private static void warnAboutServerProperties(MinecraftServer server) {

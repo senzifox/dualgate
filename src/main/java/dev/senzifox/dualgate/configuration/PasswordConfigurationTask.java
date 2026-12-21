@@ -11,6 +11,7 @@ import dev.senzifox.dualgate.credential.PasswordHasher;
 import dev.senzifox.dualgate.credential.PasswordRules;
 import dev.senzifox.dualgate.credential.PasswordRules.PasswordProblem;
 import dev.senzifox.dualgate.dialog.PasswordDialogs;
+import dev.senzifox.dualgate.login.ConnectionSource;
 import dev.senzifox.dualgate.login.UnlicensedLogin;
 import dev.senzifox.dualgate.login.UnlicensedProfiles;
 
@@ -64,14 +65,19 @@ public final class PasswordConfigurationTask implements ConfigurationTask {
 			return;
 		}
 		Optional<UnlicensedLogin> login = runtime.pendingLogins().find(profile.name())
-			.filter(UnlicensedLogin::isConnected)
+			.filter(pending -> pending.isOn(((ConnectionSource) listener).dualgate$connection()))
 			.filter(pending -> pending.task().isEmpty());
+		if (login.isEmpty() && runtime.pendingLogins().find(profile.name()).isPresent()) {
+			listener.disconnect(Message.LOGIN_REPLACED.text(runtime.language()));
+			return;
+		}
 		if (login.isEmpty()) {
 			Dualgate.LOGGER.error("{} reached configuration with an offline profile but without a pending login", profile.name());
 			listener.disconnect(Message.INTERNAL_ERROR.text(runtime.language()));
 			return;
 		}
 		if (hasOpenSession(runtime, login.get())) {
+			login.get().markAuthenticated();
 			Dualgate.LOGGER.info("{} joined with an ip session", profile.name());
 			return;
 		}
@@ -141,6 +147,10 @@ public final class PasswordConfigurationTask implements ConfigurationTask {
 
 	public void cancel() {
 		disconnect(Message.LOGIN_CANCELLED.text(language));
+	}
+
+	public void abort(Message reason) {
+		disconnect(reason.text(language));
 	}
 
 	public void release() {
@@ -234,6 +244,7 @@ public final class PasswordConfigurationTask implements ConfigurationTask {
 			return;
 		}
 		isAuthenticated = true;
+		login.markAuthenticated();
 		openSession();
 		listener.send(ClientboundClearDialogPacket.INSTANCE);
 	}

@@ -6,6 +6,7 @@
   "name_case_mismatch": "Join as %s: letter case matters.",
   "already_online": "A player with this name is already on the server.",
   "already_logging_in": "Someone is already logging in with this name.",
+  "login_replaced": "A new login with this name started from your address.",
   "locked_out": "Too many wrong passwords. Try again in %s s.",
   "too_many_lookups": "Too many connections from your address. Try again in a minute.",
   "login_timeout": "The password was not entered in time.",

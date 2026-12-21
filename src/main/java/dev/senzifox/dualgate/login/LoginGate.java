@@ -129,10 +129,20 @@ public final class LoginGate {
 		if (runtime.server().getPlayerList().getPlayer(UUIDUtil.createOfflinePlayerUUID(name)) != null) {
 			return rejected(Message.ALREADY_ONLINE);
 		}
-		if (!runtime.pendingLogins().reserve(new UnlicensedLogin(name, address, connection))) {
+		PendingLogins.Reservation reservation = runtime.pendingLogins().reserve(new UnlicensedLogin(name, address, connection));
+		if (!reservation.isReserved()) {
 			return rejected(Message.ALREADY_LOGGING_IN);
 		}
+		reservation.replaced().ifPresent(this::disconnectReplaced);
 		return UNLICENSED;
+	}
+
+	private void disconnectReplaced(UnlicensedLogin replaced) {
+		Dualgate.LOGGER.info("{} started a new login from the same address, dropping the stalled one", replaced.name());
+		replaced.task().ifPresentOrElse(
+			task -> task.abort(Message.LOGIN_REPLACED),
+			() -> replaced.disconnect(Message.LOGIN_REPLACED.text(runtime.language()))
+		);
 	}
 
 	private boolean isTrustedAddress(Optional<UnlicensedAccount> account, InetAddress address) {
