@@ -4,7 +4,7 @@ Licensed players join as usual, unlicensed players join with a password
 
 English | [Русский](README.ru.md)
 
-> The mod is in alpha, config, commands and behavior may change between versions
+> The mod is in beta, config, commands and behavior may change between versions
 
 ## Features
 - **Hybrid auth** - the server stays on `online-mode=true`, licensed players join as usual and never see a password
@@ -62,7 +62,7 @@ To change a text or add a language put just the keys you need into `config/dualg
 
 | minecraft | fabric loader | fabric api | java |
 |-|-|-|-|
-| 26.4      | 0.20.1+       | 0.169.3+   | 25+  |
+| 26.4-26.4.1 | 0.20.1+       | 0.169.3+   | 25+  |
 
 The mod and [Fabric API](https://modrinth.com/mod/fabric-api) are needed on the server only, clients need nothing  
 `online-mode=true`, with `online-mode=false` the mod just sits idle  
@@ -73,5 +73,4 @@ Build with `./gradlew build collectJars`, jar in `build/libs/`
 ## Feedback
 For bugs, ideas or any other questions, [open an issue](https://github.com/senzifox/dualgate/issues) or [dm me](https://senzi.dev)
 
-## Credits
 Copyright (c) 2026 senzifox, [GPL-3.0](LICENSE)

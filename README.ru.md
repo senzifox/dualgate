@@ -62,7 +62,7 @@
 
 | minecraft | fabric loader | fabric api | java |
 |-|-|-|-|
-| 26.4      | 0.20.1+       | 0.169.3+   | 25+  |
+| 26.4-26.4.1 | 0.20.1+       | 0.169.3+   | 25+  |
 
 Мод и [Fabric API](https://modrinth.com/mod/fabric-api) нужны только на сервере, клиентам ничего ставить не надо  
 `online-mode=true`, при `online-mode=false` мод просто спит  
@@ -73,5 +73,4 @@
 ## Обратная связь
 С багами, идеями или любыми другими вопросами пиши в [issues](https://github.com/senzifox/dualgate/issues) или [мне лично](https://senzi.dev)
 
-## Благодарности
 Copyright (c) 2026 senzifox, [GPL-3.0](LICENSE)
