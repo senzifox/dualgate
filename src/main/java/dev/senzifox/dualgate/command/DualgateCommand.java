@@ -168,20 +168,21 @@ public final class DualgateCommand {
 		);
 		try {
 			Path backupDirectory = Path.of("dualgate", "backups", licensedId.get() + "-" + LocalDateTime.now().format(BACKUP_TIMESTAMP));
-			PlayerFilesMigration.MovedFiles movedFiles = migration.migrate(
+			PlayerFilesMigration.Plan plan = migration.plan(
 				account.get().id(),
 				licensedId.get(),
 				isForced ? Optional.of(server.getServerDirectory().resolve(backupDirectory)) : Optional.empty()
 			);
-			if (movedFiles.backedUp() > 0) {
-				source.sendSuccess(() -> Message.MIGRATION_BACKED_UP.text(language, backupDirectory), true);
-			}
 			NameAndId unlicensed = NameAndId.createOffline(account.get().name());
 			NameAndId licensed = server.services().nameToIdCache().get(licensedId.get())
 				.orElseGet(() -> new NameAndId(licensedId.get(), account.get().name()));
 			Optional<Integer> movedActions = migrateLedger(source, runtime, language, account.get(), licensed);
 			if (movedActions.isEmpty()) {
 				return 0;
+			}
+			PlayerFilesMigration.MovedFiles movedFiles = plan.execute();
+			if (movedFiles.backedUp() > 0) {
+				source.sendSuccess(() -> Message.MIGRATION_BACKED_UP.text(language, backupDirectory), true);
 			}
 			runtime.store().deleteAccount(name);
 			runtime.ipSessions().revoke(PlayerNames.key(name));

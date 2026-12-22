@@ -19,11 +19,28 @@ public final class PlayerFilesMigration {
 	public record MovedFiles(int migrated, int backedUp) {
 	}
 
+	public static final class Plan {
+		private final List<Move> backups;
+		private final List<Move> migrations;
+
+		private Plan(List<Move> backups, List<Move> migrations) {
+			this.backups = backups;
+			this.migrations = migrations;
+		}
+
+		public MovedFiles execute() throws IOException {
+			List<Move> moves = new ArrayList<>(backups);
+			moves.addAll(migrations);
+			moveAll(moves);
+			return new MovedFiles(migrations.size(), backups.size());
+		}
+	}
+
 	public PlayerFilesMigration(Path playerDataDirectory, Path statsDirectory, Path advancementsDirectory) {
 		this.directories = List.of(playerDataDirectory, statsDirectory, advancementsDirectory);
 	}
 
-	public MovedFiles migrate(UUID from, UUID to, Optional<Path> backupDirectory) throws IOException, TargetFilesExistException {
+	public Plan plan(UUID from, UUID to, Optional<Path> backupDirectory) throws TargetFilesExistException {
 		List<Move> backups = new ArrayList<>();
 		List<Move> migrations = new ArrayList<>();
 		for (Path directory : directories) {
@@ -40,10 +57,7 @@ public final class PlayerFilesMigration {
 				migrations.add(new Move(directory.resolve(from + suffix), directory.resolve(to + suffix)));
 			}
 		}
-		List<Move> moves = new ArrayList<>(backups);
-		moves.addAll(migrations);
-		moveAll(moves);
-		return new MovedFiles(migrations.size(), backups.size());
+		return new Plan(backups, migrations);
 	}
 
 	private static List<String> existingSuffixes(Path directory, UUID id) {

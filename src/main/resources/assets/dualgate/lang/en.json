@@ -50,7 +50,7 @@
   "migrated": "%s moved to %s: %s files. The password is deleted.",
   "migration_backed_up": "The previous files of the licensed account are in %s.",
   "ledger_migrated": "Ledger: %s actions moved to the licensed account.",
-  "ledger_failed": "Files are moved, but Ledger failed: %s. Fix the cause and repeat the command.",
+  "ledger_failed": "Nothing moved, Ledger failed: %s. Fix the cause and repeat the command.",
   "account_list": "Accounts (%s): %s",
   "allowlist": "Allowed to register (%s): %s",
   "empty_list": "none",
