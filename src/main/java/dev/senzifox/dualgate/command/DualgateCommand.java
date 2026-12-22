@@ -146,13 +146,19 @@ public final class DualgateCommand {
 		);
 		try {
 			int movedFiles = migration.migrate(account.get().id(), licensedId.get());
-			Optional<Integer> movedActions = migrateLedger(source, runtime, language, account.get(), licensedId.get());
+			NameAndId unlicensed = NameAndId.createOffline(account.get().name());
+			NameAndId licensed = server.services().nameToIdCache().get(licensedId.get())
+				.orElseGet(() -> new NameAndId(licensedId.get(), account.get().name()));
+			Optional<Integer> movedActions = migrateLedger(source, runtime, language, account.get(), licensed);
 			if (movedActions.isEmpty()) {
 				return 0;
 			}
 			runtime.store().deleteAccount(name);
 			runtime.ipSessions().revoke(PlayerNames.key(name));
-			playerList.getWhiteList().remove(NameAndId.createOffline(account.get().name()));
+			if (playerList.getWhiteList().isWhiteListed(unlicensed)) {
+				playerList.getWhiteList().add(new UserWhiteListEntry(licensed));
+				playerList.getWhiteList().remove(unlicensed);
+			}
 			Dualgate.LOGGER.info("Migrated {} from {} to {}: {} files", name, account.get().id(), licensedId.get(), movedFiles);
 			source.sendSuccess(() -> Message.MIGRATED.text(language, name, licensedId.get(), movedFiles), true);
 			movedActions.filter(count -> count > 0).ifPresent(count -> source.sendSuccess(() -> Message.LEDGER_MIGRATED.text(language, count), true));
@@ -167,14 +173,14 @@ public final class DualgateCommand {
 		}
 	}
 
-	private static Optional<Integer> migrateLedger(CommandSourceStack source, DualgateRuntime runtime, Language language, UnlicensedAccount account, UUID licensedId) {
+	private static Optional<Integer> migrateLedger(CommandSourceStack source, DualgateRuntime runtime, Language language, UnlicensedAccount account, NameAndId licensed) {
 		String ledgerDatabasePath = runtime.config().ledgerDatabasePath();
 		if (ledgerDatabasePath.isBlank()) {
 			return Optional.of(0);
 		}
 		Path databaseFile = runtime.server().getServerDirectory().resolve(ledgerDatabasePath);
 		try {
-			return Optional.of(new LedgerDatabaseMigration(databaseFile).migrate(account.id(), licensedId, account.name()));
+			return Optional.of(new LedgerDatabaseMigration(databaseFile).migrate(account.id(), licensed.id(), licensed.name()));
 		} catch (LedgerDatabaseMigration.LedgerMigrationException exception) {
 			Dualgate.LOGGER.error("Ledger migration of {} failed", account.name(), exception);
 			source.sendFailure(Message.LEDGER_FAILED.text(language, exception.getMessage()));
