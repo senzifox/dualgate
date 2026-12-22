@@ -2,7 +2,7 @@
 	"schemaVersion": 1,
 	"id": "dualgate",
 	"version": "${version}",
-	"name": "Dualgate",
+	"name": "DualGate",
 	"description": "Licensed players join as usual, unlicensed players join with a password",
 	"authors": [
 		"senzifox"

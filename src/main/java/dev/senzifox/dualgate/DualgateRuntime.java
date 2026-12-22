@@ -58,7 +58,7 @@ public final class DualgateRuntime implements AutoCloseable {
 			TimeUnit.MILLISECONDS,
 			new ArrayBlockingQueue<>(HASHING_QUEUE_CAPACITY),
 			runnable -> {
-				Thread thread = new Thread(runnable, "Dualgate hashing #" + threadNumber.incrementAndGet());
+				Thread thread = new Thread(runnable, "DualGate hashing #" + threadNumber.incrementAndGet());
 				thread.setDaemon(true);
 				return thread;
 			}

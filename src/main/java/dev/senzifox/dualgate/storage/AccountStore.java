@@ -41,7 +41,7 @@ public final class AccountStore implements AutoCloseable {
 	private final Map<String, String> allowedNamesByKey = new HashMap<>();
 	private final Map<String, UUID> licensedIdsByKey = new HashMap<>();
 	private final ExecutorService writer = Executors.newSingleThreadExecutor(runnable -> {
-		Thread thread = new Thread(runnable, "Dualgate store writer");
+		Thread thread = new Thread(runnable, "DualGate store writer");
 		thread.setDaemon(true);
 		return thread;
 	});

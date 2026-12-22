@@ -1,4 +1,4 @@
-# Dualgate
+# DualGate
 
 Licensed players join as usual, unlicensed players join with a password  
 

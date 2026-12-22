@@ -19,7 +19,7 @@ public final class MojangProfileLookup {
 	public CompletableFuture<LicenseVerdict> lookup(String accountName) {
 		HttpRequest request = HttpRequest.newBuilder(URI.create(LOOKUP_URL + accountName))
 			.timeout(TIMEOUT)
-			.header("User-Agent", "Dualgate")
+			.header("User-Agent", "DualGate")
 			.header("Accept", "application/json")
 			.GET()
 			.build();

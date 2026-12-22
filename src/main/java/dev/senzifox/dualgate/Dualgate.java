@@ -52,7 +52,7 @@ public final class Dualgate implements ModInitializer {
 		try {
 			return DualgateRuntime.start(server, configFile);
 		} catch (InvalidConfigException | IOException exception) {
-			throw new IllegalStateException("Dualgate could not start: " + exception.getMessage(), exception);
+			throw new IllegalStateException("DualGate could not start: " + exception.getMessage(), exception);
 		}
 	}
 
@@ -83,7 +83,7 @@ public final class Dualgate implements ModInitializer {
 			return;
 		}
 		if (!server.usesAuthentication()) {
-			LOGGER.warn("online-mode is false: Dualgate stays inactive and every player joins without a password");
+			LOGGER.warn("online-mode is false: DualGate stays inactive and every player joins without a password");
 		} else if (server.enforceSecureProfile()) {
 			LOGGER.warn("enforce-secure-profile is true: unlicensed players cannot chat, set it to false in server.properties");
 		}
