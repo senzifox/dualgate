@@ -25,8 +25,8 @@ class LedgerDatabaseMigrationTest {
 	@Test
 	void rekeysTheRowWhenIdsAreBinary() throws Exception {
 		Path file = createDatabase("BLOB");
-		insertPlayer(file, 1, binary(UNLICENSED), "Steve", true);
-		insertPlayer(file, 2, binary(OTHER), "Alex", true);
+		insertPlayer(file, 1, binary(UNLICENSED), "Steve");
+		insertPlayer(file, 2, binary(OTHER), "Alex");
 		insertActions(file, 1, 3);
 		assertEquals(3, new LedgerDatabaseMigration(file).migrate(UNLICENSED, LICENSED, "Steve"));
 		assertEquals(1, rowOf(file, binary(LICENSED)));
@@ -37,7 +37,7 @@ class LedgerDatabaseMigrationTest {
 	@Test
 	void rekeysTheRowWhenIdsAreText() throws Exception {
 		Path file = createDatabase("VARCHAR(36)");
-		insertPlayer(file, 1, UNLICENSED.toString(), "Steve", false);
+		insertPlayer(file, 1, UNLICENSED.toString(), "Steve");
 		insertActions(file, 1, 2);
 		assertEquals(2, new LedgerDatabaseMigration(file).migrate(UNLICENSED, LICENSED, "Steve"));
 		assertEquals(1, rowOf(file, LICENSED.toString()));
@@ -46,8 +46,8 @@ class LedgerDatabaseMigrationTest {
 	@Test
 	void movesActionsToTheExistingRowOfTheLicensedPlayer() throws Exception {
 		Path file = createDatabase("BLOB");
-		insertPlayer(file, 1, binary(UNLICENSED), "Steve", true);
-		insertPlayer(file, 2, binary(LICENSED), "Steve", true);
+		insertPlayer(file, 1, binary(UNLICENSED), "Steve");
+		insertPlayer(file, 2, binary(LICENSED), "Steve");
 		insertActions(file, 1, 4);
 		insertActions(file, 2, 1);
 		assertEquals(4, new LedgerDatabaseMigration(file).migrate(UNLICENSED, LICENSED, "Steve"));
@@ -59,7 +59,7 @@ class LedgerDatabaseMigrationTest {
 	@Test
 	void changesNothingWhenTheUnlicensedPlayerHasNoRow() throws Exception {
 		Path file = createDatabase("BLOB");
-		insertPlayer(file, 1, binary(OTHER), "Alex", true);
+		insertPlayer(file, 1, binary(OTHER), "Alex");
 		assertEquals(0, new LedgerDatabaseMigration(file).migrate(UNLICENSED, LICENSED, "Steve"));
 		assertEquals(1, rowOf(file, binary(OTHER)));
 	}
@@ -95,7 +95,7 @@ class LedgerDatabaseMigrationTest {
 		return file;
 	}
 
-	private static void insertPlayer(Path file, int row, Object playerId, String name, boolean isBinary) throws Exception {
+	private static void insertPlayer(Path file, int row, Object playerId, String name) throws Exception {
 		try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + file);
 			PreparedStatement statement = connection.prepareStatement("INSERT INTO players (id, player_id, player_name) VALUES (?, ?, ?)")) {
 			statement.setInt(1, row);

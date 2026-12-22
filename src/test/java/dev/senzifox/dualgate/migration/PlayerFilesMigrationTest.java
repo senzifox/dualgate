@@ -4,9 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.nio.file.Files;
+import java.io.IOException;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -56,5 +59,22 @@ class PlayerFilesMigrationTest {
 		assertThrows(PlayerFilesMigration.TargetFilesExistException.class, () -> migration.migrate(FROM, TO));
 		assertTrue(Files.exists(playerData.resolve(FROM + ".dat")));
 		assertEquals("existing", Files.readString(stats.resolve(TO + ".json")));
+	}
+
+	@Test
+	void movesFilesBackWhenOneMoveFails() throws Exception {
+		assumeTrue(directory.getFileSystem().supportedFileAttributeViews().contains("posix"));
+		assumeTrue(!"root".equals(System.getProperty("user.name")));
+		Files.writeString(playerData.resolve(FROM + ".dat"), "data");
+		Files.writeString(advancements.resolve(FROM + ".json"), "advancements");
+		Files.setPosixFilePermissions(advancements, PosixFilePermissions.fromString("r-xr-xr-x"));
+		try {
+			assertThrows(IOException.class, () -> migration.migrate(FROM, TO));
+		} finally {
+			Files.setPosixFilePermissions(advancements, PosixFilePermissions.fromString("rwxr-xr-x"));
+		}
+		assertTrue(Files.exists(playerData.resolve(FROM + ".dat")));
+		assertFalse(Files.exists(playerData.resolve(TO + ".dat")));
+		assertTrue(Files.exists(advancements.resolve(FROM + ".json")));
 	}
 }
