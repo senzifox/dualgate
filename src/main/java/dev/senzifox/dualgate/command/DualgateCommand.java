@@ -2,6 +2,7 @@ package dev.senzifox.dualgate.command;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import dev.senzifox.dualgate.Dualgate;
 import dev.senzifox.dualgate.DualgateRuntime;
@@ -16,10 +17,13 @@ import dev.senzifox.dualgate.storage.UnlicensedAccount;
 import dev.senzifox.dualgate.text.Message;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BiFunction;
+import java.util.function.Function;
 import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -34,6 +38,8 @@ import net.minecraft.world.level.storage.LevelResource;
 public final class DualgateCommand {
 	private static final String NAME_ARGUMENT = "name";
 	private static final String LICENSED_ID_ARGUMENT = "licensedId";
+	private static final String FORCE_LITERAL = "force";
+	private static final DateTimeFormatter BACKUP_TIMESTAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
 
 	private DualgateCommand() {
 	}
@@ -44,10 +50,13 @@ public final class DualgateCommand {
 			.then(nameCommand("allow", DualgateCommand::allow))
 			.then(nameCommand("disallow", DualgateCommand::disallow))
 			.then(nameCommand("reset", DualgateCommand::reset))
-			.then(Commands.literal("migrate").then(Commands.argument(NAME_ARGUMENT, StringArgument.word())
-				.executes(context -> withRuntime(context, (source, runtime) -> migrate(source, runtime, StringArgument.getString(context, NAME_ARGUMENT), Optional.empty())))
-				.then(Commands.argument(LICENSED_ID_ARGUMENT, UuidArgument.uuid())
-					.executes(context -> withRuntime(context, (source, runtime) -> migrate(source, runtime, StringArgument.getString(context, NAME_ARGUMENT), Optional.of(UuidArgument.getUuid(context, LICENSED_ID_ARGUMENT))))))))
+			.then(Commands.literal("migrate").then(withForce(
+				Commands.argument(NAME_ARGUMENT, StringArgument.word()).then(withForce(
+					Commands.argument(LICENSED_ID_ARGUMENT, UuidArgument.uuid()),
+					context -> Optional.of(UuidArgument.getUuid(context, LICENSED_ID_ARGUMENT))
+				)),
+				context -> Optional.empty()
+			)))
 			.then(Commands.literal("session").then(Commands.literal("revoke").then(Commands.argument(NAME_ARGUMENT, StringArgument.word())
 				.executes(context -> withRuntime(context, (source, runtime) -> revokeSession(source, runtime, StringArgument.getString(context, NAME_ARGUMENT)))))))
 			.then(Commands.literal("list").executes(context -> withRuntime(context, DualgateCommand::list)))
@@ -64,6 +73,19 @@ public final class DualgateCommand {
 				}
 				return action.run(source, runtime, name);
 			})));
+	}
+
+	private static <T> RequiredArgumentBuilder<CommandSourceStack, T> withForce(
+		RequiredArgumentBuilder<CommandSourceStack, T> argument,
+		Function<CommandContext<CommandSourceStack>, Optional<UUID>> licensedId
+	) {
+		return argument
+			.executes(context -> migrate(context, licensedId.apply(context), false))
+			.then(Commands.literal(FORCE_LITERAL).executes(context -> migrate(context, licensedId.apply(context), true)));
+	}
+
+	private static int migrate(CommandContext<CommandSourceStack> context, Optional<UUID> licensedId, boolean isForced) {
+		return withRuntime(context, (source, runtime) -> migrate(source, runtime, StringArgument.getString(context, NAME_ARGUMENT), licensedId, isForced));
 	}
 
 	private static int withRuntime(CommandContext<CommandSourceStack> context, BiFunction<CommandSourceStack, DualgateRuntime, Integer> command) {
@@ -120,7 +142,7 @@ public final class DualgateCommand {
 		return 1;
 	}
 
-	private static int migrate(CommandSourceStack source, DualgateRuntime runtime, String name, Optional<UUID> explicitLicensedId) {
+	private static int migrate(CommandSourceStack source, DualgateRuntime runtime, String name, Optional<UUID> explicitLicensedId, boolean isForced) {
 		Language language = runtime.languageOf(source);
 		Optional<UnlicensedAccount> account = runtime.store().findAccount(name);
 		if (account.isEmpty()) {
@@ -145,7 +167,15 @@ public final class DualgateCommand {
 			server.getWorldPath(LevelResource.PLAYER_ADVANCEMENTS_DIR)
 		);
 		try {
-			int movedFiles = migration.migrate(account.get().id(), licensedId.get());
+			Path backupDirectory = Path.of("dualgate", "backups", licensedId.get() + "-" + LocalDateTime.now().format(BACKUP_TIMESTAMP));
+			PlayerFilesMigration.MovedFiles movedFiles = migration.migrate(
+				account.get().id(),
+				licensedId.get(),
+				isForced ? Optional.of(server.getServerDirectory().resolve(backupDirectory)) : Optional.empty()
+			);
+			if (movedFiles.backedUp() > 0) {
+				source.sendSuccess(() -> Message.MIGRATION_BACKED_UP.text(language, backupDirectory), true);
+			}
 			NameAndId unlicensed = NameAndId.createOffline(account.get().name());
 			NameAndId licensed = server.services().nameToIdCache().get(licensedId.get())
 				.orElseGet(() -> new NameAndId(licensedId.get(), account.get().name()));
@@ -159,10 +189,10 @@ public final class DualgateCommand {
 				playerList.getWhiteList().add(new UserWhiteListEntry(licensed));
 				playerList.getWhiteList().remove(unlicensed);
 			}
-			Dualgate.LOGGER.info("Migrated {} from {} to {}: {} files", name, account.get().id(), licensedId.get(), movedFiles);
-			source.sendSuccess(() -> Message.MIGRATED.text(language, name, licensedId.get(), movedFiles), true);
+			Dualgate.LOGGER.info("Migrated {} from {} to {}: {} files", name, account.get().id(), licensedId.get(), movedFiles.migrated());
+			source.sendSuccess(() -> Message.MIGRATED.text(language, name, licensedId.get(), movedFiles.migrated()), true);
 			movedActions.filter(count -> count > 0).ifPresent(count -> source.sendSuccess(() -> Message.LEDGER_MIGRATED.text(language, count), true));
-			return movedFiles;
+			return movedFiles.migrated();
 		} catch (PlayerFilesMigration.TargetFilesExistException exception) {
 			source.sendFailure(Message.MIGRATION_TARGET_EXISTS.text(language, exception.target().getFileName()));
 			return 0;

@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public final class PlayerFilesMigration {
@@ -12,42 +13,61 @@ public final class PlayerFilesMigration {
 
 	private final List<Path> directories;
 
+	private record Move(Path source, Path target) {
+	}
+
+	public record MovedFiles(int migrated, int backedUp) {
+	}
+
 	public PlayerFilesMigration(Path playerDataDirectory, Path statsDirectory, Path advancementsDirectory) {
 		this.directories = List.of(playerDataDirectory, statsDirectory, advancementsDirectory);
 	}
 
-	public int migrate(UUID from, UUID to) throws IOException, TargetFilesExistException {
-		List<Path[]> moves = new ArrayList<>();
+	public MovedFiles migrate(UUID from, UUID to, Optional<Path> backupDirectory) throws IOException, TargetFilesExistException {
+		List<Move> backups = new ArrayList<>();
+		List<Move> migrations = new ArrayList<>();
 		for (Path directory : directories) {
-			for (String suffix : SUFFIXES) {
-				Path source = directory.resolve(from + suffix);
-				if (Files.notExists(source)) {
-					continue;
-				}
-				Path target = directory.resolve(to + suffix);
-				if (Files.exists(target)) {
-					throw new TargetFilesExistException(target);
-				}
-				moves.add(new Path[] {source, target});
+			List<String> sourceSuffixes = existingSuffixes(directory, from);
+			if (sourceSuffixes.isEmpty()) {
+				continue;
+			}
+			for (String suffix : existingSuffixes(directory, to)) {
+				Path existing = directory.resolve(to + suffix);
+				Path backup = backupDirectory.orElseThrow(() -> new TargetFilesExistException(existing));
+				backups.add(new Move(existing, backup.resolve(directory.getFileName()).resolve(existing.getFileName())));
+			}
+			for (String suffix : sourceSuffixes) {
+				migrations.add(new Move(directory.resolve(from + suffix), directory.resolve(to + suffix)));
 			}
 		}
-		List<Path[]> done = new ArrayList<>();
+		List<Move> moves = new ArrayList<>(backups);
+		moves.addAll(migrations);
+		moveAll(moves);
+		return new MovedFiles(migrations.size(), backups.size());
+	}
+
+	private static List<String> existingSuffixes(Path directory, UUID id) {
+		return SUFFIXES.stream().filter(suffix -> Files.exists(directory.resolve(id + suffix))).toList();
+	}
+
+	private static void moveAll(List<Move> moves) throws IOException {
+		List<Move> done = new ArrayList<>();
 		try {
-			for (Path[] move : moves) {
-				Files.move(move[0], move[1]);
+			for (Move move : moves) {
+				Files.createDirectories(move.target().getParent());
+				Files.move(move.source(), move.target());
 				done.add(move);
 			}
 		} catch (IOException exception) {
-			for (Path[] move : done.reversed()) {
+			for (Move move : done.reversed()) {
 				try {
-					Files.move(move[1], move[0]);
+					Files.move(move.target(), move.source());
 				} catch (IOException rollbackException) {
 					exception.addSuppressed(rollbackException);
 				}
 			}
 			throw exception;
 		}
-		return moves.size();
 	}
 
 	public static final class TargetFilesExistException extends Exception {

@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,7 +41,7 @@ class PlayerFilesMigrationTest {
 		Files.writeString(playerData.resolve(FROM + ".dat"), "data");
 		Files.writeString(playerData.resolve(FROM + ".dat_old"), "old");
 		Files.writeString(stats.resolve(FROM + ".json"), "stats");
-		assertEquals(3, migration.migrate(FROM, TO));
+		assertEquals(new PlayerFilesMigration.MovedFiles(3, 0), migration.migrate(FROM, TO, Optional.empty()));
 		assertEquals("data", Files.readString(playerData.resolve(TO + ".dat")));
 		assertEquals("stats", Files.readString(stats.resolve(TO + ".json")));
 		assertFalse(Files.exists(playerData.resolve(FROM + ".dat")));
@@ -48,7 +49,7 @@ class PlayerFilesMigrationTest {
 
 	@Test
 	void movesNothingWhenThePlayerNeverJoined() throws Exception {
-		assertEquals(0, migration.migrate(FROM, TO));
+		assertEquals(new PlayerFilesMigration.MovedFiles(0, 0), migration.migrate(FROM, TO, Optional.empty()));
 	}
 
 	@Test
@@ -56,9 +57,50 @@ class PlayerFilesMigrationTest {
 		Files.writeString(playerData.resolve(FROM + ".dat"), "data");
 		Files.writeString(stats.resolve(FROM + ".json"), "stats");
 		Files.writeString(stats.resolve(TO + ".json"), "existing");
-		assertThrows(PlayerFilesMigration.TargetFilesExistException.class, () -> migration.migrate(FROM, TO));
+		assertThrows(PlayerFilesMigration.TargetFilesExistException.class, () -> migration.migrate(FROM, TO, Optional.empty()));
 		assertTrue(Files.exists(playerData.resolve(FROM + ".dat")));
 		assertEquals("existing", Files.readString(stats.resolve(TO + ".json")));
+	}
+
+	@Test
+	void backsUpEveryLicensedFileItReplaces() throws Exception {
+		Files.writeString(playerData.resolve(FROM + ".dat"), "data");
+		Files.writeString(playerData.resolve(TO + ".dat"), "licensed data");
+		Files.writeString(playerData.resolve(TO + ".dat_old"), "licensed old data");
+		Files.writeString(stats.resolve(TO + ".json"), "licensed stats");
+		Path backup = directory.resolve("backup");
+		assertEquals(new PlayerFilesMigration.MovedFiles(1, 2), migration.migrate(FROM, TO, Optional.of(backup)));
+		assertEquals("data", Files.readString(playerData.resolve(TO + ".dat")));
+		assertFalse(Files.exists(playerData.resolve(TO + ".dat_old")));
+		assertEquals("licensed data", Files.readString(backup.resolve("data").resolve(TO + ".dat")));
+		assertEquals("licensed old data", Files.readString(backup.resolve("data").resolve(TO + ".dat_old")));
+		assertEquals("licensed stats", Files.readString(stats.resolve(TO + ".json")));
+	}
+
+	@Test
+	void keepsMigratedFilesWhenRepeatedWithABackup() throws Exception {
+		Files.writeString(playerData.resolve(FROM + ".dat"), "data");
+		Optional<Path> backup = Optional.of(directory.resolve("backup"));
+		migration.migrate(FROM, TO, backup);
+		assertEquals(new PlayerFilesMigration.MovedFiles(0, 0), migration.migrate(FROM, TO, backup));
+		assertEquals("data", Files.readString(playerData.resolve(TO + ".dat")));
+	}
+
+	@Test
+	void restoresTheBackupWhenOneMoveFails() throws Exception {
+		assumeTrue(directory.getFileSystem().supportedFileAttributeViews().contains("posix"));
+		assumeTrue(!"root".equals(System.getProperty("user.name")));
+		Files.writeString(playerData.resolve(FROM + ".dat"), "data");
+		Files.writeString(playerData.resolve(TO + ".dat"), "licensed data");
+		Files.writeString(advancements.resolve(FROM + ".json"), "advancements");
+		Files.setPosixFilePermissions(advancements, PosixFilePermissions.fromString("r-xr-xr-x"));
+		try {
+			assertThrows(IOException.class, () -> migration.migrate(FROM, TO, Optional.of(directory.resolve("backup"))));
+		} finally {
+			Files.setPosixFilePermissions(advancements, PosixFilePermissions.fromString("rwxr-xr-x"));
+		}
+		assertEquals("data", Files.readString(playerData.resolve(FROM + ".dat")));
+		assertEquals("licensed data", Files.readString(playerData.resolve(TO + ".dat")));
 	}
 
 	@Test
@@ -69,7 +111,7 @@ class PlayerFilesMigrationTest {
 		Files.writeString(advancements.resolve(FROM + ".json"), "advancements");
 		Files.setPosixFilePermissions(advancements, PosixFilePermissions.fromString("r-xr-xr-x"));
 		try {
-			assertThrows(IOException.class, () -> migration.migrate(FROM, TO));
+			assertThrows(IOException.class, () -> migration.migrate(FROM, TO, Optional.empty()));
 		} finally {
 			Files.setPosixFilePermissions(advancements, PosixFilePermissions.fromString("rwxr-xr-x"));
 		}

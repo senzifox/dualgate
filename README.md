@@ -30,7 +30,7 @@ Admins (permission level 3)
 - `/dualgate allow <name>` lets a name register and adds it to the whitelist
 - `/dualgate disallow <name>` takes the permission back
 - `/dualgate reset <name>` wipes the password, the player sets a new one on the next join
-- `/dualgate migrate <name> [licensed uuid]` moves an unlicensed player to the licensed account, both have to be offline, the uuid can be skipped if the licensed name has joined before. Data from other mods like Open Parties and Claims stays behind
+- `/dualgate migrate <name> [licensed uuid] [force]` moves an unlicensed player and their whitelist entry to the licensed account, both have to be offline. The uuid can be skipped if the same name has already joined with a license. If the licensed account has played here, add `force`: its files go to `dualgate/backups/` and get replaced. Data from other mods like Open Parties and Claims stays behind
 - `/dualgate session revoke <name>` ends an unlicensed player's session
 - `/dualgate list` shows accounts and names that can register
 - `/dualgate reload` rereads the config and texts
