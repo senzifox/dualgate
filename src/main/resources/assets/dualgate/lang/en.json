@@ -45,6 +45,7 @@
   "session_revoked": "The session of %s was revoked.",
   "no_session": "%s has no open session.",
   "licensed_id_unknown": "The licensed uuid of %s is not known yet: pass it as the second argument.",
+  "migration_target_unlicensed": "Nothing moved: %s is the uuid of an unlicensed player. Pass the uuid of the licensed account.",
   "migration_player_online": "Both the unlicensed and the licensed accounts must be offline.",
   "migration_target_exists": "Nothing moved: the licensed account already has %s. Add force at the end of the command to replace its files, they will be backed up.",
   "migrated": "%s moved to %s: %s files. The password is deleted.",

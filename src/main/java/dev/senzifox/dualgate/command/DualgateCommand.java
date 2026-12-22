@@ -10,6 +10,7 @@ import dev.senzifox.dualgate.PlayerNames;
 import dev.senzifox.dualgate.config.InvalidConfigException;
 import dev.senzifox.dualgate.text.Language;
 import dev.senzifox.dualgate.login.UnlicensedLogin;
+import dev.senzifox.dualgate.login.UnlicensedProfiles;
 import dev.senzifox.dualgate.migration.LedgerDatabaseMigration;
 import dev.senzifox.dualgate.migration.PlayerFilesMigration;
 import dev.senzifox.dualgate.storage.AccountStore;
@@ -152,6 +153,10 @@ public final class DualgateCommand {
 		Optional<UUID> licensedId = explicitLicensedId.or(() -> runtime.store().findLicensedId(name));
 		if (licensedId.isEmpty()) {
 			source.sendFailure(Message.LICENSED_ID_UNKNOWN.text(language, name));
+			return 0;
+		}
+		if (UnlicensedProfiles.isUnlicensed(licensedId.get())) {
+			source.sendFailure(Message.MIGRATION_TARGET_UNLICENSED.text(language, licensedId.get()));
 			return 0;
 		}
 		PlayerList playerList = runtime.server().getPlayerList();

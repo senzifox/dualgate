@@ -1,6 +1,7 @@
 package dev.senzifox.dualgate.login;
 
 import com.mojang.authlib.GameProfile;
+import java.util.UUID;
 
 public final class UnlicensedProfiles {
 	private static final int NAME_BASED_UUID_VERSION = 3;
@@ -9,6 +10,10 @@ public final class UnlicensedProfiles {
 	}
 
 	public static boolean isUnlicensed(GameProfile profile) {
-		return profile.id().version() == NAME_BASED_UUID_VERSION;
+		return isUnlicensed(profile.id());
+	}
+
+	public static boolean isUnlicensed(UUID id) {
+		return id.version() == NAME_BASED_UUID_VERSION;
 	}
 }
