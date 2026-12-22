@@ -35,7 +35,7 @@ public record DualgateConfig(
 		true,
 		120,
 		"*",
-		"ru",
+		"en",
 		""
 	);
 
