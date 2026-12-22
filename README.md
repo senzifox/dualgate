@@ -11,7 +11,7 @@ English | [Русский](README.ru.md)
 - **Password** - an unlicensed player sets a password in a dialog on the first join and types it on the next ones, before entering the world
 - **Licensed stays licensed** - once a name turns out licensed it never gets the password dialog again
 - **Mojang down** - unlicensed players with a password still get in, new names wait until Mojang is back
-- **Registration** - only names added with `/dualgate allow` or any free name, the whitelist entry is added for you
+- **Registration** - only names added with `/dualgate allow`, the whitelist entry is added for you, or any free name if the whitelist is off
 - **Sessions** - join again from the same address within 2 hours and skip the password
 - **Lockouts** - 3 wrong passwords lock the name for 5 minutes, each repeat within a day doubles it
 - **Encryption** - an unlicensed player's connection is encrypted just like a licensed one
@@ -40,6 +40,7 @@ Admins (permission level 3)
 <summary>Config</summary>
 
 `config/dualgate.json` on the server - unlicensed players on or off, open registration, login timeout, wrong password limits and lockouts, password length, hash iterations, sessions, unlicensed prefix, fallback language, path to the Ledger database  
+For Ledger set `ledgerDatabasePath` to `world/ledger.sqlite`, the path starts from the server folder  
 Accounts live in `dualgate/accounts.json` in the server folder  
 To change a text or add a language put just the keys you need into `config/dualgate/lang/<code>.json`, like `de.json`
 
@@ -66,7 +67,7 @@ To change a text or add a language put just the keys you need into `config/dualg
 The mod and [Fabric API](https://modrinth.com/mod/fabric-api) are needed on the server only, clients need nothing  
 `online-mode=true`, with `online-mode=false` the mod just sits idle  
 `enforce-secure-profile=false`, otherwise unlicensed players can't chat since they have no profile keys to sign messages with  
-With `white-list=true` (the 26.4 default) unlicensed players also need a whitelist entry, `/dualgate allow` adds it  
+With `white-list=true` (the 26.4 default) unlicensed players also need a whitelist entry, `/dualgate allow` adds it, so open registration needs `white-list=false`  
 Build with `./gradlew build collectJars`, jar in `build/libs/`
 
 ## Feedback
