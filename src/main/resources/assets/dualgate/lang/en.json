@@ -16,7 +16,7 @@
   "login_title": "Login",
   "login_body": "Enter the password for %s.",
   "registration_title": "Registration",
-  "registration_body": "The name %s has no password yet. Choose one: you will need it every time you join. The password is visible while you type, and it should not match your passwords elsewhere.",
+  "registration_body": "%s has no password yet. Choose one: you will need it every time you join.",
   "password_label": "Password",
   "confirmation_label": "Repeat the password",
   "current_password_label": "Current password",

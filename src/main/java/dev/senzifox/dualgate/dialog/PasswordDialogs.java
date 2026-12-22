@@ -51,7 +51,7 @@ public final class PasswordDialogs {
 		return loginPhaseDialog(
 			language,
 			Message.REGISTRATION_TITLE,
-			body(Message.REGISTRATION_BODY.text(language, name), problem),
+			List.of(problem.map(PasswordDialogs::problemBody).orElseGet(() -> new PlainMessage(Message.REGISTRATION_BODY.text(language, name), BODY_WIDTH))),
 			List.of(
 				passwordInput(PASSWORD_INPUT, Message.PASSWORD_LABEL, language),
 				passwordInput(CONFIRMATION_INPUT, Message.CONFIRMATION_LABEL, language)
